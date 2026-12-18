@@ -30,6 +30,35 @@ export interface KanjiDetails {
   usedIn: string[];
 }
 
+export interface WaniKaniEntry {
+  type: "kanji" | "vocabulary" | "kana_vocabulary";
+  characters: string;
+  level: number;
+  url: string;
+  /** Primary meaning first. */
+  meanings: string[];
+  readings: { reading: string; primary: boolean; type?: "onyomi" | "kunyomi" | "nanori" }[];
+  /** Names of the radicals a kanji is built from, as the mnemonics call them. */
+  radicals: string[];
+  /** In WaniKani's markup: <radical>, <kanji>, <vocabulary>, <reading>, <meaning>, <ja>. */
+  meaningMnemonic: string;
+  meaningHint: string | null;
+  readingMnemonic: string | null;
+  readingHint: string | null;
+}
+
+/** What WaniKani teaches about a word: the word itself if it has it, and each of its kanji it has. */
+export interface WaniKaniInfo {
+  vocab: WaniKaniEntry | null;
+  kanji: WaniKaniEntry[];
+}
+
+export interface WaniKaniStatus {
+  at: number | null;
+  error: string | null;
+  subjects: number;
+}
+
 export interface Subject {
   id: number;
   kind: SubjectKind;
@@ -42,6 +71,7 @@ export interface Subject {
   stage: number;
   vocab?: VocabDetails;
   kanji?: KanjiDetails;
+  wanikani?: WaniKaniInfo;
 }
 
 export interface SyncStatus {
@@ -59,6 +89,8 @@ export interface Summary {
   forecast: { at: number; count: number }[];
   nextReviewAt: number | null;
   sync: SyncStatus;
+  /** Null when there is no WaniKani token. */
+  wanikani: WaniKaniStatus | null;
 }
 
 export interface ReviewResult {

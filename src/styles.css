@@ -26,6 +26,7 @@
 
   --kanji: #e5267f;
   --vocab: #8f35e6;
+  --radical: #0a9be0;
   --reviews: #1d84e0;
   --correct: #6fae00;
   --wrong: #e3213f;
@@ -250,6 +251,14 @@ kbd {
 
 .sync.error {
   color: var(--wrong);
+}
+
+.wk-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: -0.75rem 0 1.25rem;
+  text-align: left;
 }
 
 .queues {
@@ -747,6 +756,140 @@ kbd {
 .lesson-nav .chip.active {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px currentColor;
   color: white;
+}
+
+/* WaniKani mnemonics */
+
+.wk {
+  grid-column: 1 / -1;
+}
+
+.wk-entry {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  margin-bottom: 0.5rem;
+}
+
+.wk-entry summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-m);
+}
+
+.wk-entry summary::-webkit-details-marker {
+  display: none;
+}
+
+.wk-entry summary::after {
+  content: "";
+  margin-left: auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 200ms var(--ease-out);
+}
+
+.wk-entry[open] summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.wk-entry summary:hover {
+  background: var(--surface-2);
+}
+
+.wk-entry summary .chip {
+  margin: 0;
+  font-size: 1.35rem;
+  padding: 0.1em 0.45em;
+}
+
+.wk-gist {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.wk-reading {
+  font-size: 1.1rem;
+}
+
+.wk-small {
+  font-size: 0.8rem;
+}
+
+.wk-radicals {
+  color: var(--radical);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wk-body {
+  padding: 0.2rem 1.1rem 1rem;
+  max-width: 72ch;
+  line-height: 1.6;
+}
+
+.wk-body h4 {
+  margin: 1rem 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+.wk-body p {
+  margin: 0 0 0.5rem;
+}
+
+.wk-hint {
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  font-size: 0.92rem;
+}
+
+.wk-hint p:last-child {
+  margin: 0;
+}
+
+.wk-body mark {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  color: white;
+  font-weight: 600;
+}
+
+.wk-body mark.wk-radical { background: var(--radical); }
+.wk-body mark.wk-kanji { background: var(--kanji); }
+.wk-body mark.wk-vocabulary { background: var(--vocab); }
+.wk-body mark.wk-reading { background: #3d3c45; }
+.wk-body mark.wk-meaning { background: #6c6a7a; }
+
+.wk-body mark.wk-ja {
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  padding: 0;
+}
+
+.wk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 0.75rem;
+  color: var(--vocab);
+  font-size: 0.9rem;
+  text-underline-offset: 3px;
 }
 
 /* Session results */

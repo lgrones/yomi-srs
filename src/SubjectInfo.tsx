@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
 import { Ruby } from "./Ruby.tsx";
+import { WaniKaniPanel } from "./WaniKani.tsx";
 
 /** Everything known about an item: used in lessons and after answering in a quiz. */
 export function SubjectInfo({ subject, onSynonymAdded }: { subject: Subject; onSynonymAdded?: (text: string) => void }) {
@@ -72,6 +73,8 @@ export function SubjectInfo({ subject, onSynonymAdded }: { subject: Subject; onS
           )}
         </section>
       )}
+
+      {subject.wanikani && <WaniKaniPanel info={subject.wanikani} />}
     </div>
   );
 }

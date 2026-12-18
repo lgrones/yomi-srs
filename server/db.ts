@@ -56,6 +56,16 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
       PRIMARY KEY (subject_id, text)
     );
 
+    -- Cached WaniKani subjects (radicals, kanji, vocab). Their content is WaniKani's: local use only.
+    CREATE TABLE IF NOT EXISTS wk_subject (
+      id         INTEGER PRIMARY KEY,
+      type       TEXT NOT NULL,
+      characters TEXT,
+      level      INTEGER NOT NULL,
+      data       TEXT NOT NULL                       -- JSON WkSubject["data"]
+    );
+    CREATE INDEX IF NOT EXISTS wk_subject_characters ON wk_subject (characters, type);
+
     CREATE TABLE IF NOT EXISTS meta (
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL

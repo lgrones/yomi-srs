@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { openDb } from "./db.ts";
 import { addSynonym, completeLessons, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
 import { syncFromAnki } from "./sync.ts";
+import { syncWaniKani } from "./wanikani-sync.ts";
 
 const PORT = Number(process.env.PORT ?? 4717);
 const DECK = process.env.YOMI_SRS_DECK ?? "Yomitan";
@@ -13,7 +14,10 @@ const app = new Hono();
 
 app.get("/api/summary", (c) => c.json(summary(db, Date.now())));
 
-app.post("/api/sync", async (c) => c.json(await syncFromAnki(db, DECK, Date.now())));
+app.post("/api/sync", async (c) => {
+  const [anki] = await Promise.all([syncFromAnki(db, DECK, Date.now()), syncWaniKani(db, Date.now())]);
+  return c.json(anki);
+});
 
 app.get("/api/lessons", (c) => c.json(lessonQueue(db, Number(c.req.query("limit") ?? 5))));
 
@@ -45,6 +49,10 @@ if (process.env.NODE_ENV === "production") {
 serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, (info) => {
   console.log(`yomi-srs on http://localhost:${info.port}`);
 });
+
+// WaniKani first: the Anki sync uses its kanji list to decide which kanji get their own item.
+const wanikani = await syncWaniKani(db, Date.now());
+if (wanikani) console.log(wanikani.error ? `WaniKani sync failed: ${wanikani.error}` : `${wanikani.subjects} WaniKani subjects cached`);
 
 const startup = await syncFromAnki(db, DECK, Date.now());
 console.log(startup.error ? `Anki sync failed: ${startup.error}` : `Synced ${startup.notes} notes from "${DECK}"`);

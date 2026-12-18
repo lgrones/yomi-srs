@@ -16,7 +16,17 @@ interface VocabItem {
 
 const field = (note: AnkiNote, name: string) => note.fields[name]?.value ?? "";
 
-function toVocab(note: AnkiNote): VocabItem | null {
+type IsTaught = (char: string) => boolean;
+
+/** The live WaniKani kanji list when it's cached, else the static one in data/kanji.json. */
+function waniKaniTeaches(db: Db): IsTaught {
+  const rows = db.prepare("SELECT characters FROM wk_subject WHERE type = 'kanji'").all() as { characters: string }[];
+  if (rows.length === 0) return taughtByWaniKani;
+  const kanji = new Set(rows.map((row) => row.characters));
+  return (char) => kanji.has(char);
+}
+
+function toVocab(note: AnkiNote, isTaught: IsTaught): VocabItem | null {
   const expression = stripHtml(field(note, "Expression"));
   if (!expression) return null;
 
@@ -35,7 +45,7 @@ function toVocab(note: AnkiNote): VocabItem | null {
       sentence: toSegments(field(note, "Sentence")),
       sentenceFurigana: toSegments(field(note, "SentenceFurigana")),
       senses,
-      lockedBy: kanjiIn(expression).filter((char) => !taughtByWaniKani(char) && kanjiFacts(char)),
+      lockedBy: kanjiIn(expression).filter((char) => !isTaught(char) && kanjiFacts(char)),
     },
   };
 }
@@ -54,7 +64,8 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
     return status;
   }
 
-  const vocab = notes.map(toVocab).filter((item): item is VocabItem => item !== null);
+  const isTaught = waniKaniTeaches(db);
+  const vocab = notes.map((note) => toVocab(note, isTaught)).filter((item): item is VocabItem => item !== null);
 
   // A kanji item is ordered with the first word that needs it.
   const kanjiAddedAt = new Map<string, number>();

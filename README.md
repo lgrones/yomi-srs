@@ -18,6 +18,9 @@ Anki needs the AnkiConnect add-on and a deck named Yomitan.
 ```bash
 pnpm install
 pnpm test
+
+# Optional: WaniKani mnemonics in item info (read-only personal access token)
+echo '<token>' > data/wanikani.token
 ```
 
 ## Usage

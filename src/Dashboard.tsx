@@ -66,6 +66,12 @@ export function Dashboard({ onLessons, onReviews }: { onLessons: () => void; onR
         </button>
       </header>
 
+      {summary.wanikani?.error && (
+        <p className="sync error wk-error">
+          <TriangleAlert size={15} aria-hidden /> WaniKani: {summary.wanikani.error}. Mnemonics may be out of date.
+        </p>
+      )}
+
       <div className="queues">
         <button type="button" className="queue lessons" onClick={onLessons} disabled={summary.lessons === 0}>
           <span className="label">

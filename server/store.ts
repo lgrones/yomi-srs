@@ -1,6 +1,7 @@
 import { BURNED, GURU, STAGE_GROUPS, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
 import type { KanjiDetails, ReviewResult, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
 import { readMeta, transaction, type Db } from "./db.ts";
+import { wanikaniFor, wanikaniStatus } from "./wanikani-sync.ts";
 
 interface SubjectRow {
   id: number;
@@ -28,6 +29,7 @@ function toSubject(db: Db, row: SubjectRow): Subject {
 
   if (row.kind === "vocab") {
     subject.vocab = JSON.parse(row.details) as VocabDetails;
+    subject.wanikani = wanikaniFor(db, row.characters);
   } else {
     const usedIn = db
       .prepare(
@@ -152,5 +154,6 @@ export function summary(db: Db, now: number): Summary {
     forecast,
     nextReviewAt: next.at,
     sync: readMeta<SyncStatus>(db, "sync") ?? { at: null, error: null, notes: 0 },
+    wanikani: wanikaniStatus(db),
   };
 }
