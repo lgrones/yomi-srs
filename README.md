@@ -50,6 +50,10 @@ The app reads the deck through AnkiConnect and never writes to it. SRS progress 
 
 Only kanji that WaniKani doesn't teach get an item of their own. Words that use one stay locked until it reaches Guru. Which kanji WaniKani teaches comes from `data/kanji.json`; refresh it with `pnpm fetch-kanji`.
 
+## Backups
+
+The rclone backup job runs `scripts/snapshot.sh` every hour. It writes a consistent copy of the database to backup/, plus one dated copy per day for 14 days. The WaniKani cache is left out and downloads again on its own. To restore, stop the server and copy a snapshot over data/yomi-srs.db. Then delete the -wal and -shm files next to it and start the server.
+
 ## More
 
 | Topic | Where |
