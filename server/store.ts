@@ -1,0 +1,156 @@
+import { BURNED, GURU, STAGE_GROUPS, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
+import type { KanjiDetails, ReviewResult, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
+import { readMeta, transaction, type Db } from "./db.ts";
+
+interface SubjectRow {
+  id: number;
+  kind: "vocab" | "kanji";
+  characters: string;
+  meanings: string;
+  readings: string;
+  details: string;
+  stage: number;
+}
+
+const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readings, s.details, a.stage";
+
+function toSubject(db: Db, row: SubjectRow): Subject {
+  const synonyms = db.prepare("SELECT text FROM synonym WHERE subject_id = ?").all(row.id) as { text: string }[];
+  const subject: Subject = {
+    id: row.id,
+    kind: row.kind,
+    characters: row.characters,
+    meanings: JSON.parse(row.meanings),
+    readings: JSON.parse(row.readings),
+    synonyms: synonyms.map((s) => s.text),
+    stage: row.stage,
+  };
+
+  if (row.kind === "vocab") {
+    subject.vocab = JSON.parse(row.details) as VocabDetails;
+  } else {
+    const usedIn = db
+      .prepare(
+        `SELECT v.characters FROM dependency d JOIN subject v ON v.id = d.subject_id
+         WHERE d.requires_id = ? AND v.removed = 0 ORDER BY v.added_at`,
+      )
+      .all(row.id) as { characters: string }[];
+    subject.kanji = { ...(JSON.parse(row.details) as Omit<KanjiDetails, "usedIn">), usedIn: usedIn.map((u) => u.characters) };
+  }
+  return subject;
+}
+
+/** Gives every subject whose required kanji have all reached Guru a place in the lesson queue. */
+export function unlockReady(db: Db, now: number): void {
+  db.prepare(
+    `INSERT INTO assignment (subject_id, stage, unlocked_at)
+     SELECT s.id, 0, ? FROM subject s
+     WHERE s.removed = 0
+       AND NOT EXISTS (SELECT 1 FROM assignment a WHERE a.subject_id = s.id)
+       AND NOT EXISTS (
+         SELECT 1 FROM dependency d LEFT JOIN assignment a ON a.subject_id = d.requires_id
+         WHERE d.subject_id = s.id AND a.passed_at IS NULL)`,
+  ).run(now);
+}
+
+/** Oldest Anki notes first; a kanji comes just before the first word that needs it. */
+export function lessonQueue(db: Db, limit: number): Subject[] {
+  const rows = db
+    .prepare(
+      `SELECT ${SUBJECT_COLUMNS} FROM subject s JOIN assignment a ON a.subject_id = s.id
+       WHERE s.removed = 0 AND a.stage = 0
+       ORDER BY s.added_at, s.kind = 'vocab', s.id
+       LIMIT ?`,
+    )
+    .all(limit) as unknown as SubjectRow[];
+  return rows.map((row) => toSubject(db, row));
+}
+
+export function completeLessons(db: Db, ids: number[], now: number): void {
+  const start = db.prepare("UPDATE assignment SET stage = 1, started_at = ?, available_at = ? WHERE subject_id = ? AND stage = 0");
+  transaction(db, () => ids.forEach((id) => start.run(now, nextReviewAt(1, now), id)));
+}
+
+export function dueReviews(db: Db, now: number): Subject[] {
+  const rows = db
+    .prepare(
+      `SELECT ${SUBJECT_COLUMNS} FROM subject s JOIN assignment a ON a.subject_id = s.id
+       WHERE s.removed = 0 AND a.stage BETWEEN 1 AND 8 AND a.available_at <= ?`,
+    )
+    .all(now) as unknown as SubjectRow[];
+  return rows.map((row) => toSubject(db, row));
+}
+
+/** Returns null when the subject isn't due, so a double submit can't move it twice. */
+export function recordReview(
+  db: Db,
+  subjectId: number,
+  wrong: { meaning: number; reading: number },
+  now: number,
+): ReviewResult | null {
+  return transaction(db, () => {
+    const assignment = db
+      .prepare("SELECT stage, available_at FROM assignment WHERE subject_id = ?")
+      .get(subjectId) as { stage: number; available_at: number | null } | undefined;
+    if (!assignment || assignment.stage < 1 || assignment.stage >= BURNED || (assignment.available_at ?? Infinity) > now) {
+      return null;
+    }
+
+    const stage = nextStage(assignment.stage, wrong.meaning + wrong.reading);
+    const availableAt = nextReviewAt(stage, now);
+    db.prepare(
+      `UPDATE assignment SET stage = ?, available_at = ?,
+         passed_at = COALESCE(passed_at, CASE WHEN ? >= ? THEN ? END),
+         burned_at = CASE WHEN ? >= ? THEN ? END
+       WHERE subject_id = ?`,
+    ).run(stage, availableAt, stage, GURU, now, stage, BURNED, now, subjectId);
+    db.prepare(
+      `INSERT INTO review (subject_id, reviewed_at, start_stage, end_stage, meaning_wrong, reading_wrong)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(subjectId, now, assignment.stage, stage, wrong.meaning, wrong.reading);
+    unlockReady(db, now);
+
+    return { stage, previousStage: assignment.stage, nextReviewAt: availableAt };
+  });
+}
+
+export function addSynonym(db: Db, subjectId: number, text: string): void {
+  db.prepare("INSERT OR IGNORE INTO synonym (subject_id, text) VALUES (?, ?)").run(subjectId, text.trim());
+}
+
+export function summary(db: Db, now: number): Summary {
+  const count = (sql: string, ...params: number[]) => (db.prepare(sql).get(...params) as { n: number }).n;
+  const live = "FROM assignment a JOIN subject s ON s.id = a.subject_id WHERE s.removed = 0";
+
+  const stages = Object.fromEntries(STAGE_GROUPS.map((group) => [group, 0])) as Record<StageGroup, number>;
+  for (const row of db.prepare(`SELECT a.stage, COUNT(*) AS n ${live} AND a.stage > 0 GROUP BY a.stage`).all() as {
+    stage: number;
+    n: number;
+  }[]) {
+    const group = stageGroup(row.stage);
+    if (group) stages[group] += row.n;
+  }
+
+  const forecast = db
+    .prepare(
+      `SELECT a.available_at AS at, COUNT(*) AS count ${live} AND a.stage BETWEEN 1 AND 8
+       AND a.available_at > ? AND a.available_at <= ? GROUP BY a.available_at ORDER BY a.available_at`,
+    )
+    .all(now, now + 24 * 3_600_000) as { at: number; count: number }[];
+
+  const next = db
+    .prepare(`SELECT MIN(a.available_at) AS at ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at > ?`)
+    .get(now) as { at: number | null };
+
+  return {
+    lessons: count(`SELECT COUNT(*) AS n ${live} AND a.stage = 0`),
+    reviews: count(`SELECT COUNT(*) AS n ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at <= ?`, now),
+    locked: count(
+      "SELECT COUNT(*) AS n FROM subject s WHERE s.removed = 0 AND NOT EXISTS (SELECT 1 FROM assignment a WHERE a.subject_id = s.id)",
+    ),
+    stages,
+    forecast,
+    nextReviewAt: next.at,
+    sync: readMeta<SyncStatus>(db, "sync") ?? { at: null, error: null, notes: 0 },
+  };
+}

@@ -1,0 +1,50 @@
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { openDb } from "./db.ts";
+import { addSynonym, completeLessons, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
+import { syncFromAnki } from "./sync.ts";
+
+const PORT = Number(process.env.PORT ?? 4717);
+const DECK = process.env.YOMI_SRS_DECK ?? "Yomitan";
+
+const db = openDb();
+const app = new Hono();
+
+app.get("/api/summary", (c) => c.json(summary(db, Date.now())));
+
+app.post("/api/sync", async (c) => c.json(await syncFromAnki(db, DECK, Date.now())));
+
+app.get("/api/lessons", (c) => c.json(lessonQueue(db, Number(c.req.query("limit") ?? 5))));
+
+app.post("/api/lessons", async (c) => {
+  const { ids } = await c.req.json<{ ids: number[] }>();
+  completeLessons(db, ids, Date.now());
+  return c.json({ ok: true });
+});
+
+app.get("/api/reviews", (c) => c.json(dueReviews(db, Date.now())));
+
+app.post("/api/reviews", async (c) => {
+  const body = await c.req.json<{ subjectId: number; meaningWrong: number; readingWrong: number }>();
+  const result = recordReview(db, body.subjectId, { meaning: body.meaningWrong, reading: body.readingWrong }, Date.now());
+  return result ? c.json(result) : c.json({ error: "This item is not up for review" }, 409);
+});
+
+app.post("/api/subjects/:id/synonyms", async (c) => {
+  const { text } = await c.req.json<{ text: string }>();
+  addSynonym(db, Number(c.req.param("id")), text);
+  return c.json({ ok: true });
+});
+
+if (process.env.NODE_ENV === "production") {
+  app.use("/*", serveStatic({ root: "./dist" }));
+  app.get("*", serveStatic({ path: "./dist/index.html" }));
+}
+
+serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, (info) => {
+  console.log(`yomi-srs on http://localhost:${info.port}`);
+});
+
+const startup = await syncFromAnki(db, DECK, Date.now());
+console.log(startup.error ? `Anki sync failed: ${startup.error}` : `Synced ${startup.notes} notes from "${DECK}"`);

@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useState } from "react";
+import type { Subject } from "../shared/types.ts";
+import { api } from "./api.ts";
+import { Quiz } from "./quiz/Quiz.tsx";
+import { Ruby } from "./Ruby.tsx";
+import { SubjectInfo } from "./SubjectInfo.tsx";
+
+const BATCH_SIZE = 5;
+
+type Phase = "loading" | "learn" | "quiz" | "done";
+
+export function Lessons({ onExit }: { onExit: () => void }) {
+  const [batch, setBatch] = useState<Subject[]>([]);
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [index, setIndex] = useState(0);
+  const [learned, setLearned] = useState(0);
+
+  const load = useCallback(async () => {
+    setPhase("loading");
+    const subjects = await api.lessons(BATCH_SIZE);
+    setBatch(subjects);
+    setIndex(0);
+    setPhase(subjects.length > 0 ? "learn" : "done");
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const finishQuiz = useCallback(async () => {
+    await api.completeLessons(batch.map((s) => s.id));
+    setLearned((n) => n + batch.length);
+    setPhase("done");
+  }, [batch]);
+
+  useEffect(() => {
+    if (phase !== "learn") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return;
+      if (event.key === "Enter" && event.target instanceof HTMLButtonElement) return;
+      if (event.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
+      else if (event.key === "ArrowRight" || event.key === "Enter") {
+        // Otherwise the keypress lands in the quiz's freshly focused input and submits an empty answer.
+        event.preventDefault();
+        if (index === batch.length - 1) setPhase("quiz");
+        else setIndex(index + 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, index, batch.length]);
+
+  if (phase === "loading") return <p className="center muted">Loading…</p>;
+
+  if (phase === "done") {
+    return (
+      <div className="center done">
+        <h2>{learned > 0 ? `${learned} new items in Apprentice` : "No lessons left"}</h2>
+        <p className="muted">Their first review comes up in about 4 hours.</p>
+        <div className="actions">
+          <button type="button" onClick={onExit}>
+            Dashboard
+          </button>
+          {learned > 0 && (
+            <button type="button" className="primary" onClick={() => void load()}>
+              Next {BATCH_SIZE}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "quiz") {
+    return <Quiz subjects={batch} mode="lesson" onItemDone={() => {}} onFinish={finishQuiz} onExit={onExit} />;
+  }
+
+  const subject = batch[index];
+  return (
+    <div className="lesson">
+      <header className="quiz-bar">
+        <button type="button" className="link" onClick={onExit}>
+          ← Dashboard
+        </button>
+        <span className="stats">Lesson {index + 1} / {batch.length}</span>
+      </header>
+
+      <div className={`characters ${subject.kind}`} lang="ja">
+        {subject.vocab ? <Ruby segments={subject.vocab.furigana} /> : subject.characters}
+      </div>
+
+      <SubjectInfo key={subject.id} subject={subject} />
+
+      <nav className="lesson-nav">
+        {batch.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            lang="ja"
+            className={`chip ${s.kind} ${i === index ? "active" : ""}`}
+            onClick={() => setIndex(i)}
+          >
+            {s.characters}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="primary"
+          onClick={() => (index === batch.length - 1 ? setPhase("quiz") : setIndex(index + 1))}
+        >
+          {index === batch.length - 1 ? "Start quiz" : "Next"} <kbd>↵</kbd>
+        </button>
+      </nav>
+    </div>
+  );
+}

@@ -1,0 +1,30 @@
+{
+  "name": "yomi-srs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"node --watch --disable-warning=ExperimentalWarning server/main.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "vite build && NODE_ENV=production node --disable-warning=ExperimentalWarning server/main.ts",
+    "fetch-kanji": "curl -sSfL -o data/kanji.json https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json",
+    "typecheck": "tsc -p .",
+    "test": "node --test --disable-warning=ExperimentalWarning \"shared/**/*.test.ts\" \"server/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3",
+    "node-html-parser": "^9.0.22",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wanakana": "^5.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
