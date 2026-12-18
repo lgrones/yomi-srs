@@ -26,6 +26,9 @@ pnpm test
 # Every day: build and serve on http://localhost:4717
 pnpm start
 
+# At login (Hyprland runs this): build, then serve with nvm's node
+scripts/serve.sh
+
 # While changing code: server with watch plus Vite dev server
 pnpm dev
 
