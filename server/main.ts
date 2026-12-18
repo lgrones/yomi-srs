@@ -1,6 +1,8 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import type { PracticeSet } from "../shared/types.ts";
+import { dashboardLists, itemDetails, practiceSubjects } from "./dashboard.ts";
 import { openDb } from "./db.ts";
 import { addSynonym, completeLessons, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
 import { syncFromAnki } from "./sync.ts";
@@ -33,6 +35,22 @@ app.post("/api/reviews", async (c) => {
   const body = await c.req.json<{ subjectId: number; meaningWrong: number; readingWrong: number }>();
   const result = recordReview(db, body.subjectId, { meaning: body.meaningWrong, reading: body.readingWrong }, Date.now());
   return result ? c.json(result) : c.json({ error: "This item is not up for review" }, 409);
+});
+
+app.get("/api/dashboard", (c) => c.json(dashboardLists(db, Date.now())));
+
+const PRACTICE_SETS: PracticeSet[] = ["recent-lessons", "recent-mistakes", "burned"];
+
+/** Extra Study: quiz on these without touching their SRS stage. */
+app.get("/api/practice/:set", (c) => {
+  const set = c.req.param("set") as PracticeSet;
+  if (!PRACTICE_SETS.includes(set)) return c.json({ error: "Unknown practice set" }, 404);
+  return c.json(practiceSubjects(db, set, Date.now()));
+});
+
+app.get("/api/subjects/:id", (c) => {
+  const details = itemDetails(db, Number(c.req.param("id")));
+  return details ? c.json(details) : c.json({ error: "No such item" }, 404);
 });
 
 app.post("/api/subjects/:id/synonyms", async (c) => {

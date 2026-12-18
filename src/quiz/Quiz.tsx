@@ -1,21 +1,32 @@
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Info, Undo2, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Info, Undo2 } from "lucide-react";
 import { bind, toKana, unbind } from "wanakana";
 import { checkMeaning, checkReading, type Verdict } from "../../shared/answer.ts";
+import { STAGE_NAMES, nextStage, stageGroup } from "../../shared/srs.ts";
+import type { Subject } from "../../shared/types.ts";
 import { SubjectInfo } from "../SubjectInfo.tsx";
 import { advance, startQuiz, wrapUp, type QuizItem, type QuizState } from "./quiz.ts";
-import type { Subject } from "../../shared/types.ts";
 
 interface Props {
   subjects: Subject[];
-  /** Lessons show the item info straight away after a mistake and allow wrapping up only in reviews. */
-  mode: "lesson" | "review";
+  /** Reviews move SRS stages; lessons and practice don't. */
+  mode: "lesson" | "review" | "practice";
   onItemDone: (item: QuizItem) => void;
   onFinish: () => void;
   onExit: () => void;
 }
 
 const INVALID_HINT = { meaning: "Answer in English", reading: "Answer in kana" };
+
+/** Double-Check's defaults: no moving on for a moment after a mistake, stage popup in lightning mode. */
+const WRONG_DELAY_MS = 1500;
+const SRS_POPUP_MS = 1200;
+const LIGHTNING_KEY = "yomi-srs:lightning";
+
+interface StagePopup {
+  from: number;
+  to: number;
+}
 
 export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
   const [state, setState] = useState<QuizState>(() => startQuiz(subjects));
@@ -25,10 +36,15 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
   const [extraSynonyms, setExtraSynonyms] = useState<Record<number, string[]>>({});
   const [answered, setAnswered] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [lightning, setLightning] = useState(() => localStorage.getItem(LIGHTNING_KEY) !== "false");
+  const [blockedUntil, setBlockedUntil] = useState(0);
+  const [popup, setPopup] = useState<StagePopup | null>(null);
+  const [, rerender] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const current = state.current;
-  const answeredRight = verdict === "correct" || verdict === "close";
+  const passed = verdict === "correct" || verdict === "close";
+  const blocked = blockedUntil > Date.now();
 
   useEffect(() => {
     if (!current) onFinish();
@@ -41,6 +57,47 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
     bind(input, { IMEMode: true });
     return () => unbind(input);
   }, [current]);
+
+  useEffect(() => {
+    if (!verdict) inputRef.current?.focus();
+  }, [verdict, current]);
+
+  // Re-render once the wrong-answer delay is over, so Continue enables itself.
+  useEffect(() => {
+    if (!blocked) return;
+    const timer = setTimeout(() => rerender((n) => n + 1), blockedUntil - Date.now());
+    return () => clearTimeout(timer);
+  }, [blocked, blockedUntil]);
+
+  useEffect(() => {
+    if (!popup) return;
+    const timer = setTimeout(() => setPopup(null), SRS_POPUP_MS);
+    return () => clearTimeout(timer);
+  }, [popup]);
+
+  function toggleLightning() {
+    localStorage.setItem(LIGHTNING_KEY, String(!lightning));
+    setLightning(!lightning);
+  }
+
+  /** Records the answer for the current question and moves to the next one. */
+  function next(correct: boolean) {
+    if (!current) return;
+    const { state: nextState, completed } = advance(state, correct);
+    setAnswered((n) => n + 1);
+    if (correct) setCorrectCount((n) => n + 1);
+    if (completed) {
+      onItemDone(completed);
+      if (mode === "review" && lightning) {
+        const { stage } = completed.subject;
+        setPopup({ from: stage, to: nextStage(stage, completed.meaningWrong + completed.readingWrong) });
+      }
+    }
+    setState(nextState);
+    setVerdict(null);
+    setShowInfo(false);
+    setBlockedUntil(0);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -60,38 +117,53 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
     }
     setShake(null);
     if (current.type === "reading") input.value = toKana(input.value);
+
+    if (lightning && (result === "correct" || result === "close")) return next(true);
+
     setVerdict(result);
-    setShowInfo(mode === "lesson" && result === "wrong");
+    if (result === "wrong") {
+      setBlockedUntil(Date.now() + WRONG_DELAY_MS);
+      setShowInfo(mode === "lesson");
+    }
   }
 
-  function next() {
-    if (!verdict) return;
-    const { state: nextState, completed } = advance(state, answeredRight);
-    setAnswered(answered + 1);
-    if (answeredRight) setCorrectCount(correctCount + 1);
-    if (completed) onItemDone(completed);
-    setState(nextState);
-    setVerdict(null);
-    setShowInfo(false);
+  function continueOn() {
+    if (!verdict || blocked) return;
+    next(passed);
   }
 
-  /** For typos: forget the answer and ask again. */
-  function undo() {
+  /** Double-Check's retype: forget this answer and ask again. */
+  function retype() {
     setVerdict(null);
     setShowInfo(false);
+    setBlockedUntil(0);
     inputRef.current!.value = "";
     setTimeout(() => inputRef.current?.focus());
   }
 
-  useEffect(() => {
+  function mark(correct: boolean) {
     if (!verdict) return;
+    setVerdict(correct ? "correct" : "wrong");
+    setBlockedUntil(0);
+  }
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.key === "l") {
+        event.preventDefault();
+        toggleLightning();
+        return;
+      }
+      if (!verdict) return;
       // Focused buttons handle Enter themselves; other inputs (synonyms) keep their keys.
-      if (event.target instanceof HTMLButtonElement) return;
+      if (event.target instanceof HTMLButtonElement && event.key === "Enter") return;
       if (event.target instanceof HTMLInputElement && event.target !== inputRef.current) return;
-      if (event.key === "Enter") next();
-      else if (event.key === "f") setShowInfo((shown) => !shown);
-      else if (event.key === "Backspace" && verdict === "wrong") undo();
+
+      if (event.key === "Enter") continueOn();
+      else if (event.key === "f" || event.key === "F") setShowInfo((shown) => !shown);
+      else if (event.key === "Backspace" || event.key === "Escape") retype();
+      else if (event.key === "+") mark(true);
+      else if (event.key === "-") mark(false);
       else return;
       event.preventDefault();
     };
@@ -99,13 +171,10 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  useEffect(() => {
-    if (!verdict) inputRef.current?.focus();
-  }, [verdict, current]);
-
   if (!current) return null;
   const { subject } = current.item;
   const kindLabel = subject.kind === "kanji" ? "Kanji" : "Vocabulary";
+  const showsAccuracy = mode !== "lesson" && answered > 0;
 
   return (
     <div className="quiz">
@@ -114,20 +183,31 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
           <ArrowLeft size={16} aria-hidden /> Dashboard
         </button>
         <span className="stats">
-          {mode === "review" && answered > 0 && <span>{Math.round((correctCount / answered) * 100)}% correct</span>}
+          {showsAccuracy && <span>{Math.round((correctCount / answered) * 100)}%</span>}
           <span>
             {state.finished} / {state.total}
           </span>
-          {mode === "review" && state.backlog.length > 0 && (
+          {mode !== "lesson" && state.backlog.length > 0 && (
             <button type="button" className="link" onClick={() => setState(wrapUp(state))}>
               Wrap up
             </button>
           )}
+          <button
+            type="button"
+            className={`link lightning ${lightning ? "on" : ""}`}
+            onClick={toggleLightning}
+            aria-pressed={lightning}
+            title="Lightning mode: move on straight after a right answer (Ctrl+L)"
+          >
+            <Zap size={17} aria-hidden fill={lightning ? "currentColor" : "none"} />
+            <span className="sr-only">Lightning mode</span>
+          </button>
         </span>
       </header>
 
       <div className={`characters ${subject.kind}`} lang="ja">
         {subject.characters}
+        {popup && <StagePopupPill popup={popup} />}
       </div>
 
       <div className={`prompt ${current.type}`}>
@@ -158,12 +238,19 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
             <button type="button" onClick={() => setShowInfo(!showInfo)}>
               <Info size={16} aria-hidden /> Item info <kbd>F</kbd>
             </button>
-            {verdict === "wrong" && (
-              <button type="button" onClick={undo}>
-                <Undo2 size={16} aria-hidden /> Undo <kbd>⌫</kbd>
+            <button type="button" onClick={retype}>
+              <Undo2 size={16} aria-hidden /> Retype <kbd>⌫</kbd>
+            </button>
+            {passed ? (
+              <button type="button" onClick={() => mark(false)}>
+                <X size={16} aria-hidden /> Mark wrong <kbd>-</kbd>
+              </button>
+            ) : (
+              <button type="button" onClick={() => mark(true)}>
+                <Check size={16} aria-hidden /> Mark right <kbd>+</kbd>
               </button>
             )}
-            <button type="button" className="primary" onClick={next}>
+            <button type="button" className="primary" onClick={continueOn} disabled={blocked}>
               Continue <kbd>↵</kbd>
             </button>
           </div>
@@ -180,5 +267,15 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
         />
       )}
     </div>
+  );
+}
+
+function StagePopupPill({ popup }: { popup: StagePopup }) {
+  const up = popup.to > popup.from;
+  return (
+    <span className={`srs-popup ${stageGroup(popup.to) ?? ""}`} role="status">
+      {up ? <ArrowUp size={16} aria-hidden /> : <ArrowDown size={16} aria-hidden />}
+      {STAGE_NAMES[popup.to]}
+    </span>
   );
 }

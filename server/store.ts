@@ -1,9 +1,9 @@
 import { BURNED, GURU, STAGE_GROUPS, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
-import type { KanjiDetails, ReviewResult, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
+import type { KanjiDetails, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
 import { readMeta, transaction, type Db } from "./db.ts";
 import { wanikaniFor, wanikaniStatus } from "./wanikani-sync.ts";
 
-interface SubjectRow {
+export interface SubjectRow {
   id: number;
   kind: "vocab" | "kanji";
   characters: string;
@@ -13,9 +13,9 @@ interface SubjectRow {
   stage: number;
 }
 
-const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readings, s.details, a.stage";
+export const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readings, s.details, a.stage";
 
-function toSubject(db: Db, row: SubjectRow): Subject {
+export function toSubject(db: Db, row: SubjectRow): Subject {
   const synonyms = db.prepare("SELECT text FROM synonym WHERE subject_id = ?").all(row.id) as { text: string }[];
   const subject: Subject = {
     id: row.id,
@@ -124,21 +124,30 @@ export function summary(db: Db, now: number): Summary {
   const count = (sql: string, ...params: number[]) => (db.prepare(sql).get(...params) as { n: number }).n;
   const live = "FROM assignment a JOIN subject s ON s.id = a.subject_id WHERE s.removed = 0";
 
-  const stages = Object.fromEntries(STAGE_GROUPS.map((group) => [group, 0])) as Record<StageGroup, number>;
-  for (const row of db.prepare(`SELECT a.stage, COUNT(*) AS n ${live} AND a.stage > 0 GROUP BY a.stage`).all() as {
+  const spread = Object.fromEntries(STAGE_GROUPS.map((group) => [group, { kanji: 0, vocab: 0 }])) as Record<
+    StageGroup,
+    StageSpread
+  >;
+  const byStage = db.prepare(`SELECT a.stage, s.kind, COUNT(*) AS n ${live} AND a.stage > 0 GROUP BY a.stage, s.kind`).all() as {
     stage: number;
+    kind: "kanji" | "vocab";
     n: number;
-  }[]) {
+  }[];
+  for (const row of byStage) {
     const group = stageGroup(row.stage);
-    if (group) stages[group] += row.n;
+    if (group) spread[group][row.kind] += row.n;
   }
+
+  const locked = count(
+    "SELECT COUNT(*) AS n FROM subject s WHERE s.removed = 0 AND NOT EXISTS (SELECT 1 FROM assignment a WHERE a.subject_id = s.id)",
+  );
 
   const forecast = db
     .prepare(
       `SELECT a.available_at AS at, COUNT(*) AS count ${live} AND a.stage BETWEEN 1 AND 8
        AND a.available_at > ? AND a.available_at <= ? GROUP BY a.available_at ORDER BY a.available_at`,
     )
-    .all(now, now + 24 * 3_600_000) as { at: number; count: number }[];
+    .all(now, now + 7 * 24 * 3_600_000) as { at: number; count: number }[];
 
   const next = db
     .prepare(`SELECT MIN(a.available_at) AS at ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at > ?`)
@@ -147,10 +156,13 @@ export function summary(db: Db, now: number): Summary {
   return {
     lessons: count(`SELECT COUNT(*) AS n ${live} AND a.stage = 0`),
     reviews: count(`SELECT COUNT(*) AS n ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at <= ?`, now),
-    locked: count(
-      "SELECT COUNT(*) AS n FROM subject s WHERE s.removed = 0 AND NOT EXISTS (SELECT 1 FROM assignment a WHERE a.subject_id = s.id)",
-    ),
-    stages,
+    locked,
+    spread,
+    kanjiProgress: {
+      total: count("SELECT COUNT(*) AS n FROM subject WHERE removed = 0 AND kind = 'kanji'"),
+      passed: count(`SELECT COUNT(*) AS n ${live} AND s.kind = 'kanji' AND a.passed_at IS NOT NULL`),
+      lockedWords: locked,
+    },
     forecast,
     nextReviewAt: next.at,
     sync: readMeta<SyncStatus>(db, "sync") ?? { at: null, error: null, notes: 0 },

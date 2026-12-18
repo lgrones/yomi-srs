@@ -82,17 +82,58 @@ export interface SyncStatus {
   onWaniKani?: number;
 }
 
+export interface StageSpread {
+  kanji: number;
+  vocab: number;
+}
+
+export interface KanjiProgress {
+  /** Kanji items: kanji in your words that WaniKani doesn't teach. */
+  total: number;
+  /** Of those, how many have reached Guru at least once. */
+  passed: number;
+  /** Words still waiting for one of them. */
+  lockedWords: number;
+}
+
 export interface Summary {
   lessons: number;
   reviews: number;
   locked: number;
-  stages: Record<StageGroup, number>;
-  /** Reviews coming up in the next 24 hours, one entry per hour that has any. */
+  spread: Record<StageGroup, StageSpread>;
+  kanjiProgress: KanjiProgress;
+  /** Reviews coming up in the next 7 days, one entry per hour that has any. */
   forecast: { at: number; count: number }[];
   nextReviewAt: number | null;
   sync: SyncStatus;
   /** Null when there is no WaniKani token. */
   wanikani: WaniKaniStatus | null;
+}
+
+/** Just enough of an item for a chip or a flashcard. */
+export interface QuickItem {
+  id: number;
+  kind: SubjectKind;
+  characters: string;
+  meaning: string;
+  reading: string | null;
+}
+
+export type PracticeSet = "recent-lessons" | "recent-mistakes" | "burned";
+
+export interface DashboardLists {
+  recentMistakes: QuickItem[];
+  recentlyUnlocked: QuickItem[];
+  critical: (QuickItem & { accuracy: number })[];
+  recentlyBurned: QuickItem[];
+  practice: Record<PracticeSet, number>;
+}
+
+export interface ItemDetails {
+  subject: Subject;
+  /** Waiting for a kanji item to reach Guru. */
+  locked: boolean;
+  nextReviewAt: number | null;
 }
 
 export interface ReviewResult {

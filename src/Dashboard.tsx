@@ -1,136 +1,129 @@
-import { BookOpen, RefreshCw, Repeat, TriangleAlert } from "lucide-react";
+import { Flame, HeartPulse, LockOpen, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { STAGE_GROUPS } from "../shared/srs.ts";
-import type { Summary } from "../shared/types.ts";
+import type { DashboardLists, PracticeSet, Summary } from "../shared/types.ts";
 import { api } from "./api.ts";
+import { ExtraStudy } from "./dashboard/ExtraStudy.tsx";
+import { Forecast } from "./dashboard/Forecast.tsx";
+import { ItemCloud } from "./dashboard/ItemCloud.tsx";
+import { ItemSpread, KanjiProgressWidget } from "./dashboard/Progress.tsx";
+import { LessonsCard, ReviewsCard } from "./dashboard/Queues.tsx";
+import { RecentMistakes } from "./dashboard/RecentMistakes.tsx";
+import { clockTime } from "./time.ts";
 
-const STAGE_LABELS = { apprentice: "Apprentice", guru: "Guru", master: "Master", enlightened: "Enlightened", burned: "Burned" };
-
-const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-function relative(at: number): string {
-  const hours = Math.round((at - Date.now()) / 3_600_000);
-  if (hours < 1) return "within the hour";
-  if (hours < 24) return `in ${hours} h, at ${time(at)}`;
-  return `in ${Math.round(hours / 24)} days`;
+interface Props {
+  onLessons: () => void;
+  onReviews: () => void;
+  onPractice: (set: PracticeSet) => void;
+  onItem: (id: number) => void;
 }
 
-export function Dashboard({ onLessons, onReviews }: { onLessons: () => void; onReviews: () => void }) {
+export function Dashboard({ onLessons, onReviews, onPractice, onItem }: Props) {
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [lists, setLists] = useState<DashboardLists | null>(null);
   const [syncing, setSyncing] = useState(false);
+
+  async function refresh() {
+    const [nextSummary, nextLists] = await Promise.all([api.summary(), api.dashboard()]);
+    setSummary(nextSummary);
+    setLists(nextLists);
+  }
 
   async function sync() {
     setSyncing(true);
     await api.sync();
-    setSummary(await api.summary());
+    await refresh();
     setSyncing(false);
   }
 
   useEffect(() => {
-    void api.summary().then(setSummary);
+    void refresh();
     void sync();
   }, []);
 
-  if (!summary) return <p className="center muted">Loading…</p>;
+  if (!summary || !lists) return <p className="center muted">Loading…</p>;
 
-  const busiestHour = Math.max(1, ...summary.forecast.map((f) => f.count));
-  let cumulative = summary.reviews;
+  const syncLabel = summary.sync.error
+    ? summary.sync.error
+    : `${summary.sync.notes} notes${summary.sync.onWaniKani ? `, ${summary.sync.onWaniKani} on WaniKani` : ""}` +
+      (summary.sync.at ? ` · synced ${clockTime(summary.sync.at)}` : "");
 
   return (
     <div className="dashboard">
-      <header className="dashboard-header">
-        <h1>
+      <header className="topbar">
+        <h1 className="wordmark">
           yomi<span>srs</span>
         </h1>
+        <nav className="topbar-queues" aria-label="Queues">
+          <button type="button" className="count-pill" onClick={onLessons} disabled={summary.lessons === 0}>
+            <span className="count lessons">{summary.lessons}</span> Lessons
+          </button>
+          <button type="button" className="count-pill" onClick={onReviews} disabled={summary.reviews === 0}>
+            <span className="count reviews">{summary.reviews}</span> Reviews
+          </button>
+        </nav>
         <button
           type="button"
           className={`link sync ${summary.sync.error && !syncing ? "error" : ""}`}
           onClick={() => void sync()}
           disabled={syncing}
-          title="Sync with Anki"
+          title={`Sync with Anki. ${syncLabel}`}
         >
-          {syncing ? (
-            <>
-              <RefreshCw size={15} className="spin" aria-hidden /> Syncing with Anki
-            </>
-          ) : summary.sync.error ? (
-            <>
-              <TriangleAlert size={15} aria-hidden /> {summary.sync.error}
-            </>
+          {summary.sync.error && !syncing ? (
+            <TriangleAlert size={16} aria-hidden />
           ) : (
-            <>
-              <RefreshCw size={15} aria-hidden /> {summary.sync.notes} notes
-              {summary.sync.onWaniKani ? `, ${summary.sync.onWaniKani} on WaniKani` : ""}
-              {summary.sync.at ? ` · ${time(summary.sync.at)}` : ""}
-            </>
+            <RefreshCw size={16} className={syncing ? "spin" : undefined} aria-hidden />
           )}
+          <span className="sync-label">{syncing ? "Syncing…" : syncLabel}</span>
         </button>
       </header>
 
       {summary.wanikani?.error && (
-        <p className="sync error wk-error">
-          <TriangleAlert size={15} aria-hidden /> WaniKani: {summary.wanikani.error}. Mnemonics may be out of date.
+        <p className="banner error">
+          <TriangleAlert size={16} aria-hidden /> WaniKani: {summary.wanikani.error}. Mnemonics may be out of date.
         </p>
       )}
 
-      <div className="queues">
-        <button type="button" className="queue lessons" onClick={onLessons} disabled={summary.lessons === 0}>
-          <span className="label">
-            <BookOpen size={18} aria-hidden /> Lessons
-          </span>
-          <span className="count">{summary.lessons}</span>
-          {summary.lessons === 0 && <span className="next">All caught up</span>}
-        </button>
-        <button type="button" className="queue reviews" onClick={onReviews} disabled={summary.reviews === 0}>
-          <span className="label">
-            <Repeat size={18} aria-hidden /> Reviews
-          </span>
-          <span className="count">{summary.reviews}</span>
-          {summary.reviews === 0 && (
-            <span className="next">{summary.nextReviewAt ? `Next ${relative(summary.nextReviewAt)}` : "Nothing scheduled"}</span>
-          )}
-        </button>
+      <div className="row row-queues">
+        <LessonsCard count={summary.lessons} onStart={onLessons} />
+        <ReviewsCard count={summary.reviews} nextReviewAt={summary.nextReviewAt} onStart={onReviews} />
+        <Forecast forecast={summary.forecast} dueNow={summary.reviews} />
       </div>
 
-      <div className="stages">
-        {STAGE_GROUPS.map((group) => (
-          <div key={group} className={`stage ${group}`}>
-            <span className="count">{summary.stages[group]}</span>
-            <span className="label">{STAGE_LABELS[group]}</span>
-          </div>
-        ))}
+      <div className="row row-study">
+        <RecentMistakes items={lists.recentMistakes} onItem={onItem} />
+        <ExtraStudy counts={lists.practice} onPractice={onPractice} />
       </div>
 
-      <div className="panels">
-        <section className="panel">
-          <h3>Next 24 hours</h3>
-          {summary.forecast.length === 0 ? (
-            <p className="muted">Nothing scheduled. Do some lessons to fill it.</p>
-          ) : (
-            <table className="forecast">
-              <tbody>
-                {summary.forecast.map(({ at, count }) => (
-                  <tr key={at}>
-                    <td className="when">{time(at)}</td>
-                    <td className="bar-cell">
-                      <span className="bar" style={{ width: `${(count / busiestHour) * 100}%` }} />
-                    </td>
-                    <td className="added">+{count}</td>
-                    <td className="total muted">{(cumulative += count)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-        {summary.locked > 0 && (
-          <section className="panel">
-            <h3>Locked</h3>
-            <p>
-              <strong>{summary.locked}</strong> words wait for a kanji WaniKani doesn't teach to reach Guru.
-            </p>
-          </section>
-        )}
+      <div className="row row-progress">
+        <KanjiProgressWidget progress={summary.kanjiProgress} />
+        <ItemSpread spread={summary.spread} />
+      </div>
+
+      <div className="row row-clouds">
+        <ItemCloud
+          icon={<LockOpen size={18} aria-hidden />}
+          title="Recently Unlocked"
+          description="Words you mined or unlocked in the last 30 days."
+          empty="Nothing new in the last 30 days."
+          items={lists.recentlyUnlocked}
+          onItem={onItem}
+        />
+        <ItemCloud
+          icon={<HeartPulse size={18} aria-hidden />}
+          title="Critical Condition Items"
+          description="Apprentice items you get right less than 75% of the time."
+          empty="Nothing critical. Nice."
+          items={lists.critical}
+          onItem={onItem}
+        />
+        <ItemCloud
+          icon={<Flame size={18} aria-hidden />}
+          title="Recently Burned"
+          description="Items you burned in the last 30 days."
+          empty="Nothing burned yet. Burning takes almost six months of right answers."
+          items={lists.recentlyBurned}
+          onItem={onItem}
+        />
       </div>
     </div>
   );
