@@ -320,8 +320,13 @@ kbd {
   grid-template-columns: repeat(3, 1fr);
 }
 
+/* Same three tracks as the rows above and below, so every gutter lines up. */
 .row-study {
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.row-study > :first-child {
+  grid-column: span 2;
 }
 
 .row-progress {
@@ -1208,6 +1213,7 @@ kbd {
 }
 
 @media (prefers-color-scheme: dark) {
+  .wordmark span,
   .note-label,
   .info h3 button.link,
   .wk-link {
@@ -1493,6 +1499,10 @@ kbd {
   .row-study,
   .row-progress {
     grid-template-columns: 1fr;
+  }
+
+  .row-study > :first-child {
+    grid-column: auto;
   }
 }
 

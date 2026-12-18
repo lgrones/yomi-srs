@@ -51,7 +51,7 @@ export function Dashboard({ onLessons, onReviews, onPractice, onItem }: Props) {
     <div className="dashboard">
       <header className="topbar">
         <h1 className="wordmark">
-          yomi<span>srs</span>
+          WaniKani <span>Beyond</span>
         </h1>
         <nav className="topbar-queues" aria-label="Queues">
           <button type="button" className="count-pill" onClick={onLessons} disabled={summary.lessons === 0}>

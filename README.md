@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/wordmark.svg" alt="yomi-srs" width="360">
+  <img src="docs/assets/wordmark.svg" alt="WaniKani Beyond" width="466">
   <p><em>WaniKani-style lessons and reviews for the words you mine with Yomitan into Anki.</em></p>
   <p>
     <img alt="Node 24" src="https://img.shields.io/badge/Node-24-5FA04E?logo=nodedotjs&logoColor=white">
