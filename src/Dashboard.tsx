@@ -1,3 +1,4 @@
+import { BookOpen, RefreshCw, Repeat, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STAGE_GROUPS } from "../shared/srs.ts";
 import type { Summary } from "../shared/types.ts";
@@ -10,7 +11,7 @@ const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-digi
 function relative(at: number): string {
   const hours = Math.round((at - Date.now()) / 3_600_000);
   if (hours < 1) return "within the hour";
-  if (hours < 24) return `in ${hours} h`;
+  if (hours < 24) return `in ${hours} h, at ${time(at)}`;
   return `in ${Math.round(hours / 24)} days`;
 }
 
@@ -32,32 +33,54 @@ export function Dashboard({ onLessons, onReviews }: { onLessons: () => void; onR
 
   if (!summary) return <p className="center muted">Loading…</p>;
 
+  const busiestHour = Math.max(1, ...summary.forecast.map((f) => f.count));
   let cumulative = summary.reviews;
+
   return (
     <div className="dashboard">
       <header className="dashboard-header">
         <h1>
           yomi<span>srs</span>
         </h1>
-        <button type="button" className="link" onClick={() => void sync()} disabled={syncing}>
-          {syncing
-            ? "Syncing…"
-            : summary.sync.error
-              ? `⚠ ${summary.sync.error}`
-              : `${summary.sync.notes} notes from Anki${summary.sync.at ? ` · ${time(summary.sync.at)}` : ""}`}
+        <button
+          type="button"
+          className={`link sync ${summary.sync.error && !syncing ? "error" : ""}`}
+          onClick={() => void sync()}
+          disabled={syncing}
+          title="Sync with Anki"
+        >
+          {syncing ? (
+            <>
+              <RefreshCw size={15} className="spin" aria-hidden /> Syncing with Anki
+            </>
+          ) : summary.sync.error ? (
+            <>
+              <TriangleAlert size={15} aria-hidden /> {summary.sync.error}
+            </>
+          ) : (
+            <>
+              <RefreshCw size={15} aria-hidden /> {summary.sync.notes} notes
+              {summary.sync.at ? ` · ${time(summary.sync.at)}` : ""}
+            </>
+          )}
         </button>
       </header>
 
       <div className="queues">
         <button type="button" className="queue lessons" onClick={onLessons} disabled={summary.lessons === 0}>
-          <span className="label">Lessons</span>
+          <span className="label">
+            <BookOpen size={18} aria-hidden /> Lessons
+          </span>
           <span className="count">{summary.lessons}</span>
+          {summary.lessons === 0 && <span className="next">All caught up</span>}
         </button>
         <button type="button" className="queue reviews" onClick={onReviews} disabled={summary.reviews === 0}>
-          <span className="label">Reviews</span>
+          <span className="label">
+            <Repeat size={18} aria-hidden /> Reviews
+          </span>
           <span className="count">{summary.reviews}</span>
-          {summary.reviews === 0 && summary.nextReviewAt && (
-            <span className="next">next {relative(summary.nextReviewAt)}</span>
+          {summary.reviews === 0 && (
+            <span className="next">{summary.nextReviewAt ? `Next ${relative(summary.nextReviewAt)}` : "Nothing scheduled"}</span>
           )}
         </button>
       </div>
@@ -75,15 +98,18 @@ export function Dashboard({ onLessons, onReviews }: { onLessons: () => void; onR
         <section className="panel">
           <h3>Next 24 hours</h3>
           {summary.forecast.length === 0 ? (
-            <p className="muted">Nothing scheduled.</p>
+            <p className="muted">Nothing scheduled. Do some lessons to fill it.</p>
           ) : (
             <table className="forecast">
               <tbody>
                 {summary.forecast.map(({ at, count }) => (
                   <tr key={at}>
-                    <td>{time(at)}</td>
-                    <td>+{count}</td>
-                    <td className="muted">{(cumulative += count)}</td>
+                    <td className="when">{time(at)}</td>
+                    <td className="bar-cell">
+                      <span className="bar" style={{ width: `${(count / busiestHour) * 100}%` }} />
+                    </td>
+                    <td className="added">+{count}</td>
+                    <td className="total muted">{(cumulative += count)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
@@ -80,7 +81,7 @@ export function Lessons({ onExit }: { onExit: () => void }) {
     <div className="lesson">
       <header className="quiz-bar">
         <button type="button" className="link" onClick={onExit}>
-          ← Dashboard
+          <ArrowLeft size={16} aria-hidden /> Dashboard
         </button>
         <span className="stats">Lesson {index + 1} / {batch.length}</span>
       </header>

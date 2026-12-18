@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Info, Undo2 } from "lucide-react";
 import { bind, toKana, unbind } from "wanakana";
 import { checkMeaning, checkReading, type Verdict } from "../../shared/answer.ts";
 import { SubjectInfo } from "../SubjectInfo.tsx";
@@ -110,11 +111,13 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
     <div className="quiz">
       <header className="quiz-bar">
         <button type="button" className="link" onClick={onExit}>
-          ← Dashboard
+          <ArrowLeft size={16} aria-hidden /> Dashboard
         </button>
         <span className="stats">
-          {mode === "review" && answered > 0 && <span>{Math.round((correctCount / answered) * 100)}% correct · </span>}
-          {state.finished} / {state.total}
+          {mode === "review" && answered > 0 && <span>{Math.round((correctCount / answered) * 100)}% correct</span>}
+          <span>
+            {state.finished} / {state.total}
+          </span>
           {mode === "review" && state.backlog.length > 0 && (
             <button type="button" className="link" onClick={() => setState(wrapUp(state))}>
               Wrap up
@@ -142,22 +145,22 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
           spellCheck={false}
           readOnly={verdict !== null}
         />
-        <button type="submit" aria-label="Submit">
-          →
+        <button type="submit" aria-label="Submit answer">
+          <ArrowRight size={26} aria-hidden />
         </button>
       </form>
 
-      <div className="feedback">
+      <div className="feedback" aria-live="polite">
         {shake && <span className="hint">{shake}</span>}
         {verdict === "close" && <span className="hint">Close enough. Check for typos.</span>}
         {verdict && (
           <div className="actions">
             <button type="button" onClick={() => setShowInfo(!showInfo)}>
-              Item info <kbd>F</kbd>
+              <Info size={16} aria-hidden /> Item info <kbd>F</kbd>
             </button>
             {verdict === "wrong" && (
               <button type="button" onClick={undo}>
-                Undo <kbd>⌫</kbd>
+                <Undo2 size={16} aria-hidden /> Undo <kbd>⌫</kbd>
               </button>
             )}
             <button type="button" className="primary" onClick={next}>

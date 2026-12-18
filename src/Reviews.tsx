@@ -1,5 +1,6 @@
+import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { STAGE_NAMES } from "../shared/srs.ts";
+import { STAGE_NAMES, stageGroup } from "../shared/srs.ts";
 import type { ReviewResult, Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
 import { Quiz } from "./quiz/Quiz.tsx";
@@ -34,8 +35,8 @@ export function Reviews({ onExit }: { onExit: () => void }) {
     return (
       <div className="center done">
         <h2>{outcomes.length === 0 ? "No reviews right now" : `${right.length} / ${outcomes.length} right`}</h2>
-        {wrong.length > 0 && <OutcomeList title="Went down" outcomes={wrong} />}
-        {right.length > 0 && <OutcomeList title="Went up" outcomes={right} />}
+        {wrong.length > 0 && <OutcomeList direction="down" outcomes={wrong} />}
+        {right.length > 0 && <OutcomeList direction="up" outcomes={right} />}
         <div className="actions">
           <button type="button" className="primary" onClick={onExit}>
             Dashboard
@@ -48,19 +49,26 @@ export function Reviews({ onExit }: { onExit: () => void }) {
   return <Quiz subjects={queue} mode="review" onItemDone={onItemDone} onFinish={onFinish} onExit={onExit} />;
 }
 
-function OutcomeList({ title, outcomes }: { title: string; outcomes: Outcome[] }) {
+function StagePill({ stage }: { stage: number }) {
+  return <span className={`stage-pill ${stageGroup(stage) ?? ""}`}>{STAGE_NAMES[stage]}</span>;
+}
+
+function OutcomeList({ direction, outcomes }: { direction: "up" | "down"; outcomes: Outcome[] }) {
   return (
-    <section className="outcomes">
-      <h3>{title}</h3>
+    <section className={`outcomes ${direction}`}>
+      <h3>
+        {direction === "up" ? <ArrowUp size={18} aria-hidden /> : <ArrowDown size={18} aria-hidden />}
+        {direction === "up" ? "Went up" : "Went down"} · {outcomes.length}
+      </h3>
       <ul>
         {outcomes.map(({ subject, result }) => (
           <li key={subject.id}>
             <span lang="ja" className={`chip ${subject.kind}`}>
               {subject.characters}
             </span>
-            <span className="muted">
-              {STAGE_NAMES[result.previousStage]} → {STAGE_NAMES[result.stage]}
-            </span>
+            <StagePill stage={result.previousStage} />
+            <ArrowRight size={14} className="muted" aria-label="to" />
+            <StagePill stage={result.stage} />
           </li>
         ))}
       </ul>
