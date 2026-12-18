@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
+import { Note } from "./Note.tsx";
 import { Ruby } from "./Ruby.tsx";
 import { WaniKaniPanel } from "./WaniKani.tsx";
 
@@ -24,6 +25,7 @@ export function SubjectInfo({ subject, onSynonymAdded }: { subject: Subject; onS
           <p className="muted">{subject.meanings.slice(1).join(", ")}</p>
         )}
         <Synonyms subject={subject} onAdded={onSynonymAdded} />
+        <Note subject={subject} kind="meaning" />
       </section>
 
       {subject.kanji && (
@@ -35,6 +37,7 @@ export function SubjectInfo({ subject, onSynonymAdded }: { subject: Subject; onS
             <dt>Kun'yomi</dt>
             <dd lang="ja">{subject.kanji.kunyomi.join("、") || "–"}</dd>
           </dl>
+          <Note subject={subject} kind="reading" />
           {subject.kanji.usedIn.length > 0 && (
             <>
               <h3>Unlocks</h3>
@@ -58,6 +61,7 @@ export function SubjectInfo({ subject, onSynonymAdded }: { subject: Subject; onS
               <p lang="ja" className="primary">
                 {subject.readings.join("、")}
               </p>
+              <Note subject={subject} kind="reading" />
             </>
           )}
           {subject.vocab.sentence.length > 0 && <Sentence subject={subject} />}

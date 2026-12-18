@@ -1,5 +1,5 @@
 import { BURNED, GURU, STAGE_GROUPS, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
-import type { KanjiDetails, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
+import type { KanjiDetails, NoteKind, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
 import { readMeta, transaction, type Db } from "./db.ts";
 import { wanikaniFor, wanikaniStatus } from "./wanikani-sync.ts";
 
@@ -17,6 +17,7 @@ export const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readin
 
 export function toSubject(db: Db, row: SubjectRow): Subject {
   const synonyms = db.prepare("SELECT text FROM synonym WHERE subject_id = ?").all(row.id) as { text: string }[];
+  const notes = db.prepare("SELECT kind, text FROM note WHERE subject_id = ?").all(row.id) as { kind: NoteKind; text: string }[];
   const subject: Subject = {
     id: row.id,
     kind: row.kind,
@@ -24,6 +25,10 @@ export function toSubject(db: Db, row: SubjectRow): Subject {
     meanings: JSON.parse(row.meanings),
     readings: JSON.parse(row.readings),
     synonyms: synonyms.map((s) => s.text),
+    notes: {
+      meaning: notes.find((n) => n.kind === "meaning")?.text ?? null,
+      reading: notes.find((n) => n.kind === "reading")?.text ?? null,
+    },
     stage: row.stage,
   };
 
@@ -114,6 +119,19 @@ export function recordReview(
 
     return { stage, previousStage: assignment.stage, nextReviewAt: availableAt };
   });
+}
+
+/** An empty note deletes it. */
+export function saveNote(db: Db, subjectId: number, kind: NoteKind, text: string, now: number): void {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    db.prepare("DELETE FROM note WHERE subject_id = ? AND kind = ?").run(subjectId, kind);
+    return;
+  }
+  db.prepare(
+    `INSERT INTO note (subject_id, kind, text, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(subject_id, kind) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`,
+  ).run(subjectId, kind, trimmed, now);
 }
 
 export function addSynonym(db: Db, subjectId: number, text: string): void {

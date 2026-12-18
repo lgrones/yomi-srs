@@ -56,6 +56,15 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
       PRIMARY KEY (subject_id, text)
     );
 
+    -- Your own notes on an item, like WaniKani's meaning and reading notes.
+    CREATE TABLE IF NOT EXISTS note (
+      subject_id INTEGER NOT NULL REFERENCES subject(id),
+      kind       TEXT NOT NULL CHECK (kind IN ('meaning', 'reading')),
+      text       TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (subject_id, kind)
+    );
+
     -- Cached WaniKani subjects (radicals, kanji, vocab). Their content is WaniKani's: local use only.
     CREATE TABLE IF NOT EXISTS wk_subject (
       id         INTEGER PRIMARY KEY,

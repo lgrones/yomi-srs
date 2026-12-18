@@ -37,7 +37,7 @@ export function Lessons({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (phase !== "learn") return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.key === "Enter" && event.target instanceof HTMLButtonElement) return;
       if (event.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
       else if (event.key === "ArrowRight" || event.key === "Enter") {

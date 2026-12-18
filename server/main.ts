@@ -1,10 +1,10 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import type { PracticeSet } from "../shared/types.ts";
+import type { NoteKind, PracticeSet } from "../shared/types.ts";
 import { dashboardLists, itemDetails, practiceSubjects } from "./dashboard.ts";
 import { openDb } from "./db.ts";
-import { addSynonym, completeLessons, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
+import { addSynonym, completeLessons, saveNote, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
 import { syncFromAnki } from "./sync.ts";
 import { syncWaniKani } from "./wanikani-sync.ts";
 
@@ -51,6 +51,13 @@ app.get("/api/practice/:set", (c) => {
 app.get("/api/subjects/:id", (c) => {
   const details = itemDetails(db, Number(c.req.param("id")));
   return details ? c.json(details) : c.json({ error: "No such item" }, 404);
+});
+
+app.post("/api/subjects/:id/notes", async (c) => {
+  const { kind, text } = await c.req.json<{ kind: NoteKind; text: string }>();
+  if (kind !== "meaning" && kind !== "reading") return c.json({ error: "Unknown note kind" }, 400);
+  saveNote(db, Number(c.req.param("id")), kind, text, Date.now());
+  return c.json({ ok: true });
 });
 
 app.post("/api/subjects/:id/synonyms", async (c) => {

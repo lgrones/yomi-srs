@@ -157,6 +157,7 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
       if (!verdict) return;
       // Focused buttons handle Enter themselves; other inputs (synonyms) keep their keys.
       if (event.target instanceof HTMLButtonElement && event.key === "Enter") return;
+      if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && event.target !== inputRef.current) return;
 
       if (event.key === "Enter") continueOn();

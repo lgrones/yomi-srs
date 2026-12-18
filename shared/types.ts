@@ -59,6 +59,8 @@ export interface WaniKaniStatus {
   subjects: number;
 }
 
+export type NoteKind = "meaning" | "reading";
+
 export interface Subject {
   id: number;
   kind: SubjectKind;
@@ -68,6 +70,7 @@ export interface Subject {
   /** Every accepted reading in hiragana. Empty for kana-only words: those get no reading question. */
   readings: string[];
   synonyms: string[];
+  notes: Record<NoteKind, string | null>;
   stage: number;
   vocab?: VocabDetails;
   kanji?: KanjiDetails;

@@ -1134,6 +1134,87 @@ kbd {
   color: white;
 }
 
+/* Notes */
+
+.note-add {
+  margin-top: 0.6rem;
+  font-size: 0.88rem;
+}
+
+.note-add:hover:not(:disabled) {
+  color: var(--vocab);
+}
+
+.note {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--vocab) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--vocab) 18%, var(--line));
+}
+
+.note-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.note-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--vocab);
+}
+
+.note-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  max-width: 65ch;
+}
+
+.note.editing textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.note-actions button.primary {
+  padding: 0.35em 0.8em;
+  font-size: 0.9rem;
+}
+
+.note-error {
+  margin-right: auto;
+  color: var(--wrong);
+  font-size: 0.85rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .note-label,
+  .info h3 button.link,
+  .wk-link {
+    color: color-mix(in srgb, var(--vocab) 55%, white);
+  }
+}
+
 /* WaniKani mnemonics */
 
 .wk {
