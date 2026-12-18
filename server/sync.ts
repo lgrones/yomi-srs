@@ -26,6 +26,31 @@ function waniKaniTeaches(db: Db): IsTaught {
   return (char) => kanji.has(char);
 }
 
+/**
+ * Words WaniKani teaches itself: same spelling and a shared reading. Spelling alone isn't enough:
+ * 額 read ひたい is not WaniKani's 額 (がく). Kana-only words match on spelling.
+ */
+function waniKaniWords(db: Db): (item: VocabItem) => boolean {
+  const readings = new Map<string, Set<string>>();
+  const rows = db
+    .prepare("SELECT characters, type, data FROM wk_subject WHERE type IN ('vocabulary', 'kana_vocabulary')")
+    .all() as { characters: string; type: string; data: string }[];
+  for (const row of rows) {
+    const known = readings.get(row.characters) ?? new Set<string>();
+    const data = JSON.parse(row.data) as { readings?: { reading: string }[] };
+    for (const { reading } of data.readings ?? []) known.add(toHiragana(reading));
+    if (row.type === "kana_vocabulary") known.add(toHiragana(row.characters));
+    readings.set(row.characters, known);
+  }
+
+  return (item) => {
+    const known = readings.get(item.expression);
+    if (!known) return false;
+    if (item.readings.length === 0) return true;
+    return item.readings.some((reading) => known.has(reading));
+  };
+}
+
 function toVocab(note: AnkiNote, isTaught: IsTaught): VocabItem | null {
   const expression = stripHtml(field(note, "Expression"));
   if (!expression) return null;
@@ -65,7 +90,10 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
   }
 
   const isTaught = waniKaniTeaches(db);
-  const vocab = notes.map((note) => toVocab(note, isTaught)).filter((item): item is VocabItem => item !== null);
+  const onWaniKani = waniKaniWords(db);
+  const all = notes.map((note) => toVocab(note, isTaught)).filter((item): item is VocabItem => item !== null);
+  // Words WaniKani teaches stay out: you learn them there. They come back if they ever leave WaniKani.
+  const vocab = all.filter((item) => !onWaniKani(item));
 
   // A kanji item is ordered with the first word that needs it.
   const kanjiAddedAt = new Map<string, number>();
@@ -111,7 +139,7 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
     unlockReady(db, now);
   });
 
-  const status: SyncStatus = { at: now, error: null, notes: vocab.length };
+  const status: SyncStatus = { at: now, error: null, notes: all.length, onWaniKani: all.length - vocab.length };
   writeMeta(db, "sync", status);
   return status;
 }

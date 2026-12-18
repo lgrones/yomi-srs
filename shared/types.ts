@@ -78,6 +78,8 @@ export interface SyncStatus {
   at: number | null;
   error: string | null;
   notes: number;
+  /** Notes left out because WaniKani teaches the same word. */
+  onWaniKani?: number;
 }
 
 export interface Summary {

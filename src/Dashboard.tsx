@@ -60,6 +60,7 @@ export function Dashboard({ onLessons, onReviews }: { onLessons: () => void; onR
           ) : (
             <>
               <RefreshCw size={15} aria-hidden /> {summary.sync.notes} notes
+              {summary.sync.onWaniKani ? `, ${summary.sync.onWaniKani} on WaniKani` : ""}
               {summary.sync.at ? ` · ${time(summary.sync.at)}` : ""}
             </>
           )}
