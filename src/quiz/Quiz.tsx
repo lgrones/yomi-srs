@@ -90,7 +90,8 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
       onItemDone(completed);
       if (mode === "review" && lightning) {
         const { stage } = completed.subject;
-        setPopup({ from: stage, to: nextStage(stage, completed.meaningWrong + completed.readingWrong) });
+        const to = nextStage(stage, completed.meaningWrong + completed.readingWrong);
+        if (worthAPopup(stage, to)) setPopup({ from: stage, to });
       }
     }
     setState(nextState);
@@ -261,7 +262,7 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
       {verdict && showInfo && (
         <SubjectInfo
           key={subject.id}
-          subject={subject}
+          subject={{ ...subject, synonyms: [...subject.synonyms, ...(extraSynonyms[subject.id] ?? [])] }}
           onSynonymAdded={(text) =>
             setExtraSynonyms({ ...extraSynonyms, [subject.id]: [...(extraSynonyms[subject.id] ?? []), text] })
           }
@@ -271,10 +272,15 @@ export function Quiz({ subjects, mode, onItemDone, onFinish, onExit }: Props) {
   );
 }
 
+/** Like WaniKani: every drop, but a rise only into a new group (Guru, Master, Enlightened, Burned). */
+function worthAPopup(from: number, to: number): boolean {
+  return to < from || stageGroup(to) !== stageGroup(from);
+}
+
 function StagePopupPill({ popup }: { popup: StagePopup }) {
   const up = popup.to > popup.from;
   return (
-    <span className={`srs-popup ${stageGroup(popup.to) ?? ""}`} role="status">
+    <span className={`srs-popup ${up ? "up" : "down"}`} role="status">
       {up ? <ArrowUp size={16} aria-hidden /> : <ArrowDown size={16} aria-hidden />}
       {STAGE_NAMES[popup.to]}
     </span>

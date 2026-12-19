@@ -38,7 +38,7 @@ export function Reviews({ onExit }: { onExit: () => void }) {
         {wrong.length > 0 && <OutcomeList direction="down" outcomes={wrong} />}
         {right.length > 0 && <OutcomeList direction="up" outcomes={right} />}
         <div className="actions">
-          <button type="button" className="primary" onClick={onExit}>
+          <button type="button" className="primary" onClick={onExit} autoFocus>
             Dashboard
           </button>
         </div>

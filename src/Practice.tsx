@@ -32,7 +32,7 @@ export function Practice({ set, onExit }: { set: PracticeSet; onExit: () => void
         <h2>{done.length === 0 ? `No ${TITLES[set].toLowerCase()} to practice` : `${clean} / ${done.length} right first time`}</h2>
         <p className="muted">{TITLES[set]} practice. SRS stages are unchanged.</p>
         <div className="actions">
-          <button type="button" className="primary" onClick={onExit}>
+          <button type="button" className="primary" onClick={onExit} autoFocus>
             Dashboard
           </button>
         </div>

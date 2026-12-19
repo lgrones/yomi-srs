@@ -76,6 +76,11 @@ export function Lessons({ onExit }: { onExit: () => void }) {
     return <Quiz subjects={batch} mode="lesson" onItemDone={() => {}} onFinish={finishQuiz} onExit={onExit} />;
   }
 
+  /** Keeps the batch in step, so the lesson quiz accepts a synonym added while learning. */
+  function addSynonym(subjectId: number, text: string) {
+    setBatch(batch.map((s) => (s.id === subjectId ? { ...s, synonyms: [...s.synonyms, text] } : s)));
+  }
+
   const subject = batch[index];
   return (
     <div className="lesson">
@@ -90,7 +95,7 @@ export function Lessons({ onExit }: { onExit: () => void }) {
         {subject.vocab ? <Ruby segments={subject.vocab.furigana} /> : subject.characters}
       </div>
 
-      <SubjectInfo key={subject.id} subject={subject} />
+      <SubjectInfo key={subject.id} subject={subject} onSynonymAdded={(text) => addSynonym(subject.id, text)} />
 
       <nav className="lesson-nav">
         {batch.map((s, i) => (

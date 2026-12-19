@@ -1448,9 +1448,11 @@ kbd {
 
 .srs-popup {
   position: absolute;
-  top: 0.9rem;
-  right: 1rem;
-  display: inline-flex;
+  bottom: 0.9rem;
+  inset-inline: 0;
+  width: fit-content;
+  margin-inline: auto;
+  display: flex;
   align-items: center;
   gap: 0.3em;
   padding: 0.3em 0.75em;
@@ -1464,16 +1466,13 @@ kbd {
   animation: popup-in 220ms var(--ease-out);
 }
 
-.srs-popup.apprentice { background: var(--apprentice); }
-.srs-popup.guru { background: var(--guru); }
-.srs-popup.master { background: var(--master); }
-.srs-popup.enlightened { background: var(--enlightened); }
-.srs-popup.burned { background: var(--burned); }
+.srs-popup.up { background: var(--correct); }
+.srs-popup.down { background: var(--wrong); }
 
 @keyframes popup-in {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.96);
+    transform: translateY(6px) scale(0.96);
   }
 }
 
