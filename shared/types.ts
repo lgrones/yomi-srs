@@ -99,8 +99,19 @@ export interface KanjiProgress {
   lockedWords: number;
 }
 
+export interface LessonAllowance {
+  doneToday: number;
+  /** Items in Apprentice I to IV. */
+  apprentice: number;
+  /** Lessons that may start now, before counting how many are waiting. */
+  available: number;
+  /** Why none may start, when none may. */
+  reason: "daily" | "apprentice" | null;
+}
+
 export interface Summary {
   lessons: number;
+  lessonAllowance: LessonAllowance;
   reviews: number;
   locked: number;
   spread: Record<StageGroup, StageSpread>;

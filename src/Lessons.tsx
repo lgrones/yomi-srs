@@ -1,7 +1,9 @@
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { Subject } from "../shared/types.ts";
+import { lessonAllowance } from "../shared/srs.ts";
+import type { LessonAllowance, Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
+import { lessonPauseText } from "./dashboard/Queues.tsx";
 import { Quiz } from "./quiz/Quiz.tsx";
 import { Ruby } from "./Ruby.tsx";
 import { SubjectInfo } from "./SubjectInfo.tsx";
@@ -15,11 +17,13 @@ export function Lessons({ onExit }: { onExit: () => void }) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [index, setIndex] = useState(0);
   const [learned, setLearned] = useState(0);
+  const [allowance, setAllowance] = useState<LessonAllowance | null>(null);
 
   const load = useCallback(async () => {
     setPhase("loading");
-    const subjects = await api.lessons(BATCH_SIZE);
+    const { subjects, allowance } = await api.lessons(BATCH_SIZE);
     setBatch(subjects);
+    setAllowance(allowance);
     setIndex(0);
     setPhase(subjects.length > 0 ? "learn" : "done");
   }, []);
@@ -31,6 +35,8 @@ export function Lessons({ onExit }: { onExit: () => void }) {
   const finishQuiz = useCallback(async () => {
     await api.completeLessons(batch.map((s) => s.id));
     setLearned((n) => n + batch.length);
+    // The batch counts towards today and lands in Apprentice: what the server would say now.
+    setAllowance((a) => a && lessonAllowance(a.doneToday + batch.length, a.apprentice + batch.length));
     setPhase("done");
   }, [batch]);
 
@@ -54,17 +60,20 @@ export function Lessons({ onExit }: { onExit: () => void }) {
   if (phase === "loading") return <p className="center muted">Loading…</p>;
 
   if (phase === "done") {
+    const pause = allowance && lessonPauseText(allowance);
+    const available = allowance?.available ?? 0;
     return (
       <div className="center done">
-        <h2>{learned > 0 ? `${learned} new items in Apprentice` : "No lessons left"}</h2>
-        <p className="muted">Their first review comes up in about 4 hours.</p>
+        <h2>{learned > 0 ? `${learned} new items in Apprentice` : pause ? "Lessons paused" : "No lessons left"}</h2>
+        {learned > 0 && <p className="muted">Their first review comes up in about 4 hours.</p>}
+        {pause && <p className="muted">{pause}</p>}
         <div className="actions">
           <button type="button" onClick={onExit}>
             Dashboard
           </button>
-          {learned > 0 && (
+          {learned > 0 && available > 0 && (
             <button type="button" className="primary" onClick={() => void load()}>
-              Next {BATCH_SIZE}
+              Next {Math.min(BATCH_SIZE, available)}
             </button>
           )}
         </div>

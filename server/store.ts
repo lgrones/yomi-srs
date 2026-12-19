@@ -1,5 +1,5 @@
-import { BURNED, GURU, STAGE_GROUPS, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
-import type { KanjiDetails, NoteKind, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
+import { BURNED, GURU, STAGE_GROUPS, lessonAllowance, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
+import type { KanjiDetails, LessonAllowance, NoteKind, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
 import { readMeta, transaction, type Db } from "./db.ts";
 import { wanikaniFor, wanikaniStatus } from "./wanikani-sync.ts";
 
@@ -61,7 +61,18 @@ export function unlockReady(db: Db, now: number): void {
 }
 
 /** Oldest Anki notes first; a kanji comes just before the first word that needs it. */
-export function lessonQueue(db: Db, limit: number): Subject[] {
+/** Lessons started since local midnight and items in Apprentice decide how many more may start. */
+export function currentLessonAllowance(db: Db, now: number): LessonAllowance {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const live = "FROM assignment a JOIN subject s ON s.id = a.subject_id WHERE s.removed = 0";
+  const count = (where: string, ...params: number[]) =>
+    (db.prepare(`SELECT COUNT(*) AS n ${live} AND ${where}`).get(...params) as { n: number }).n;
+  return lessonAllowance(count("a.started_at >= ?", midnight), count("a.stage BETWEEN 1 AND 4"));
+}
+
+/** The next lessons, never more than the allowance lets start. */
+export function lessonQueue(db: Db, limit: number, now: number): { subjects: Subject[]; allowance: LessonAllowance } {
+  const allowance = currentLessonAllowance(db, now);
   const rows = db
     .prepare(
       `SELECT ${SUBJECT_COLUMNS} FROM subject s JOIN assignment a ON a.subject_id = s.id
@@ -69,8 +80,8 @@ export function lessonQueue(db: Db, limit: number): Subject[] {
        ORDER BY s.added_at, s.kind = 'vocab', s.id
        LIMIT ?`,
     )
-    .all(limit) as unknown as SubjectRow[];
-  return rows.map((row) => toSubject(db, row));
+    .all(Math.min(limit, allowance.available)) as unknown as SubjectRow[];
+  return { subjects: rows.map((row) => toSubject(db, row)), allowance };
 }
 
 export function completeLessons(db: Db, ids: number[], now: number): void {
@@ -173,6 +184,7 @@ export function summary(db: Db, now: number): Summary {
 
   return {
     lessons: count(`SELECT COUNT(*) AS n ${live} AND a.stage = 0`),
+    lessonAllowance: currentLessonAllowance(db, now),
     reviews: count(`SELECT COUNT(*) AS n ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at <= ?`, now),
     locked,
     spread,

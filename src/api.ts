@@ -1,4 +1,4 @@
-import type { DashboardLists, ItemDetails, NoteKind, PracticeSet, ReviewResult, Subject, Summary, SyncStatus } from "../shared/types.ts";
+import type { DashboardLists, ItemDetails, LessonAllowance, NoteKind, PracticeSet, ReviewResult, Subject, Summary, SyncStatus } from "../shared/types.ts";
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -16,7 +16,7 @@ export const api = {
   practice: (set: PracticeSet) => request<Subject[]>(`/api/practice/${set}`),
   item: (id: number) => request<ItemDetails>(`/api/subjects/${id}`),
   sync: () => request<SyncStatus>("/api/sync", {}),
-  lessons: (limit: number) => request<Subject[]>(`/api/lessons?limit=${limit}`),
+  lessons: (limit: number) => request<{ subjects: Subject[]; allowance: LessonAllowance }>(`/api/lessons?limit=${limit}`),
   completeLessons: (ids: number[]) => request<{ ok: true }>("/api/lessons", { ids }),
   reviews: () => request<Subject[]>("/api/reviews"),
   submitReview: (subjectId: number, meaningWrong: number, readingWrong: number) =>

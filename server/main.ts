@@ -21,7 +21,7 @@ app.post("/api/sync", async (c) => {
   return c.json(anki);
 });
 
-app.get("/api/lessons", (c) => c.json(lessonQueue(db, Number(c.req.query("limit") ?? 5))));
+app.get("/api/lessons", (c) => c.json(lessonQueue(db, Number(c.req.query("limit") ?? 5), Date.now())));
 
 app.post("/api/lessons", async (c) => {
   const { ids } = await c.req.json<{ ids: number[] }>();

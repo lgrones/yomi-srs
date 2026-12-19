@@ -54,7 +54,7 @@ export function Dashboard({ onLessons, onReviews, onPractice, onItem }: Props) {
           WaniKani <span>Beyond</span>
         </h1>
         <nav className="topbar-queues" aria-label="Queues">
-          <button type="button" className="count-pill" onClick={onLessons} disabled={summary.lessons === 0}>
+          <button type="button" className="count-pill" onClick={onLessons} disabled={Math.min(summary.lessons, summary.lessonAllowance.available) === 0}>
             <span className="count lessons">{summary.lessons}</span> Lessons
           </button>
           <button type="button" className="count-pill" onClick={onReviews} disabled={summary.reviews === 0}>
@@ -84,7 +84,7 @@ export function Dashboard({ onLessons, onReviews, onPractice, onItem }: Props) {
       )}
 
       <div className="row row-queues">
-        <LessonsCard count={summary.lessons} onStart={onLessons} />
+        <LessonsCard count={summary.lessons} allowance={summary.lessonAllowance} onStart={onLessons} />
         <ReviewsCard count={summary.reviews} nextReviewAt={summary.nextReviewAt} onStart={onReviews} />
         <Forecast forecast={summary.forecast} dueNow={summary.reviews} />
       </div>

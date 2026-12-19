@@ -1,3 +1,5 @@
+import type { LessonAllowance } from "./types.ts";
+
 const HOUR = 3_600_000;
 
 export const LESSON = 0;
@@ -48,4 +50,18 @@ export function nextReviewAt(stage: number, now: number): number | null {
   if (stage >= BURNED) return null;
   const at = now + INTERVAL_HOURS[stage] * HOUR;
   return at - (at % HOUR);
+}
+
+/** New lessons a day. Mined words are new, unlike most of WaniKani's, so the pace is slower. */
+export const DAILY_LESSONS = 15;
+/** No lessons while this many items sit in Apprentice: reviews come first. */
+export const APPRENTICE_CAP = 60;
+
+/** How many lessons may start now: whichever runs out first, today's count or room in Apprentice. */
+export function lessonAllowance(doneToday: number, apprentice: number): LessonAllowance {
+  const daily = Math.max(0, DAILY_LESSONS - doneToday);
+  const room = Math.max(0, APPRENTICE_CAP - apprentice);
+  const available = Math.min(daily, room);
+  const reason = available > 0 ? null : daily === 0 ? "daily" : "apprentice";
+  return { doneToday, apprentice, available, reason };
 }

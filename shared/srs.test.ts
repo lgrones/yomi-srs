@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BURNED, nextReviewAt, nextStage } from "./srs.ts";
+import { APPRENTICE_CAP, BURNED, DAILY_LESSONS, lessonAllowance, nextReviewAt, nextStage } from "./srs.ts";
 import { checkMeaning, checkReading } from "./answer.ts";
 
 test("nextStage_CleanReview_MovesUpOneStage", () => {
@@ -47,4 +47,26 @@ test("checkReading_RomajiAndKatakana_NormalizedToHiragana", () => {
   assert.equal(checkReading("ホオ", ["ほお"]), "correct");
   assert.equal(checkReading("ほほ", ["ほお"]), "wrong");
   assert.equal(checkReading("cheek", ["ほお"]), "invalid");
+});
+
+test("lessonAllowance_RoomForBoth_TheSmallerHeadroomWins", () => {
+  assert.equal(lessonAllowance(0, 0).available, Math.min(DAILY_LESSONS, APPRENTICE_CAP));
+  assert.equal(lessonAllowance(DAILY_LESSONS - 4, 0).available, 4);
+  assert.equal(lessonAllowance(0, APPRENTICE_CAP - 3).available, 3);
+  assert.equal(lessonAllowance(0, 0).reason, null);
+});
+
+test("lessonAllowance_DailyCountReached_StopsWithDailyReason", () => {
+  assert.deepEqual(lessonAllowance(DAILY_LESSONS, APPRENTICE_CAP + 5), {
+    doneToday: DAILY_LESSONS,
+    apprentice: APPRENTICE_CAP + 5,
+    available: 0,
+    reason: "daily",
+  });
+});
+
+test("lessonAllowance_ApprenticeFull_StopsWithApprenticeReason", () => {
+  const allowance = lessonAllowance(2, APPRENTICE_CAP);
+  assert.equal(allowance.available, 0);
+  assert.equal(allowance.reason, "apprentice");
 });
