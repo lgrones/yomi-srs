@@ -7,6 +7,8 @@
     "build": "vite build",
     "start": "vite build && NODE_ENV=production node --disable-warning=ExperimentalWarning server/main.ts",
     "fetch-kanji": "curl -sSfL -o data/kanji.json https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json",
+    "fetch-frequency": "curl -sSfL -o data/frequency.tsv https://raw.githubusercontent.com/Kuuuube/yomitan-dictionaries/main/data/jpdb_v2.2_freq_list_2024-10-13.csv",
+    "stories": "node --disable-warning=ExperimentalWarning server/write-stories.ts",
     "typecheck": "tsc -p .",
     "test": "node --test --disable-warning=ExperimentalWarning \"shared/**/*.test.ts\" \"server/**/*.test.ts\""
   },

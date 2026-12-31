@@ -10,6 +10,7 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;                      -- pnpm stories writes while the server runs
 
     CREATE TABLE IF NOT EXISTS subject (
       id          INTEGER PRIMARY KEY,
@@ -20,7 +21,9 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
       readings    TEXT NOT NULL,                     -- JSON string[]
       details     TEXT NOT NULL,                     -- JSON VocabDetails | KanjiDetails (without usedIn)
       added_at    INTEGER NOT NULL,                  -- lesson order
-      removed     INTEGER NOT NULL DEFAULT 0         -- gone from Anki; progress kept in case it comes back
+      removed     INTEGER NOT NULL DEFAULT 0,        -- gone from Anki; progress kept in case it comes back
+      usefulness  TEXT NOT NULL DEFAULT 'uncommon',  -- Usefulness: the lesson group
+      rank        INTEGER                            -- frequency rank, lower is more frequent; NULL when unlisted
     );
 
     -- subject_id stays locked until requires_id has reached Guru once.
@@ -65,6 +68,14 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
       PRIMARY KEY (subject_id, kind)
     );
 
+    -- Mnemonic stories in WaniKani's markup, written by pnpm stories.
+    CREATE TABLE IF NOT EXISTS story (
+      subject_id INTEGER PRIMARY KEY REFERENCES subject(id),
+      meaning    TEXT NOT NULL,
+      reading    TEXT,                               -- NULL for items without a reading question
+      created_at INTEGER NOT NULL
+    );
+
     -- Cached WaniKani subjects (radicals, kanji, vocab). Their content is WaniKani's: local use only.
     CREATE TABLE IF NOT EXISTS wk_subject (
       id         INTEGER PRIMARY KEY,
@@ -80,6 +91,11 @@ export function openDb(path = process.env.YOMI_SRS_DB ?? DEFAULT_PATH): Db {
       value TEXT NOT NULL
     );
   `);
+  // Databases from before lesson groups. The next Anki sync fills these in.
+  const columns = db.prepare("SELECT name FROM pragma_table_info('subject')").all() as { name: string }[];
+  if (!columns.some((column) => column.name === "usefulness")) {
+    db.exec("ALTER TABLE subject ADD COLUMN usefulness TEXT NOT NULL DEFAULT 'uncommon'; ALTER TABLE subject ADD COLUMN rank INTEGER;");
+  }
   return db;
 }
 

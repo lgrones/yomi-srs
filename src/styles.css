@@ -330,7 +330,7 @@ kbd {
 }
 
 .row-progress {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .widget {
@@ -1325,24 +1325,34 @@ kbd {
   margin: 0;
 }
 
-.wk-body mark {
+.mnemonic mark {
   padding: 0.05em 0.3em;
   border-radius: 4px;
   color: white;
   font-weight: 600;
 }
 
-.wk-body mark.wk-radical { background: var(--radical); }
-.wk-body mark.wk-kanji { background: var(--kanji); }
-.wk-body mark.wk-vocabulary { background: var(--vocab); }
-.wk-body mark.wk-reading { background: #3d3c45; }
-.wk-body mark.wk-meaning { background: #6c6a7a; }
+.mnemonic mark.wk-radical { background: var(--radical); }
+.mnemonic mark.wk-kanji { background: var(--kanji); }
+.mnemonic mark.wk-vocabulary { background: var(--vocab); }
+.mnemonic mark.wk-reading { background: #3d3c45; }
+.mnemonic mark.wk-meaning { background: #6c6a7a; }
 
-.wk-body mark.wk-ja {
+.mnemonic mark.wk-ja {
   background: none;
   color: inherit;
   font-weight: inherit;
   padding: 0;
+}
+
+.story {
+  margin: 0.75rem 0;
+  max-width: 65ch;
+  line-height: 1.6;
+}
+
+.story p {
+  margin: 0 0 0.5rem;
 }
 
 .wk-link {
@@ -1474,6 +1484,69 @@ kbd {
     opacity: 0;
     transform: translateY(6px) scale(0.96);
   }
+}
+
+.widget-stack {
+  display: grid;
+  gap: 1rem;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+
+.stories .progress-track {
+  margin-top: 0.7rem;
+}
+
+.stories.low .progress-track span {
+  background: var(--wrong);
+}
+
+.stories-write {
+  margin-top: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stories-error {
+  margin: 0.7rem 0 0;
+  color: var(--wrong);
+  font-size: 0.9rem;
+}
+
+.lesson-groups ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-groups li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.45rem 0;
+}
+
+.lesson-groups li + li {
+  border-top: 1px solid var(--line);
+}
+
+.lesson-groups li .muted {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.lesson-group-count {
+  min-width: 2.6rem;
+  padding: 0.15em 0.5em;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  font-weight: 700;
+  text-align: center;
+}
+
+.lesson-groups li.next .lesson-group-count {
+  background: var(--lessons);
+  color: white;
 }
 
 .item-status {

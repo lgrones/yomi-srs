@@ -1,4 +1,5 @@
 import type { StageGroup } from "./srs.ts";
+import type { Usefulness } from "./usefulness.ts";
 
 export type SubjectKind = "vocab" | "kanji";
 
@@ -61,6 +62,25 @@ export interface WaniKaniStatus {
 
 export type NoteKind = "meaning" | "reading";
 
+/** A mnemonic in WaniKani's markup, for what WaniKani doesn't teach. */
+export interface Story {
+  meaning: string;
+  reading: string | null;
+}
+
+export interface StoryStatus {
+  /** Lessons you can do, in order, before reaching one without a story. */
+  lessonsAhead: number;
+  /** All waiting lessons. */
+  lessons: number;
+  /** Items without a story, locked ones included. */
+  missing: number;
+  /** The run in progress, if any. */
+  writing: { total: number; saved: number } | null;
+  /** Items the last run since the server started could not write. */
+  failed: number;
+}
+
 export interface Subject {
   id: number;
   kind: SubjectKind;
@@ -71,6 +91,10 @@ export interface Subject {
   readings: string[];
   synonyms: string[];
   notes: Record<NoteKind, string | null>;
+  story: Story | null;
+  usefulness: Usefulness;
+  /** Frequency rank in Japanese media, 1 being the most used. A kanji has its best word's. */
+  rank: number | null;
   stage: number;
   vocab?: VocabDetails;
   kanji?: KanjiDetails;
@@ -111,6 +135,8 @@ export interface LessonAllowance {
 
 export interface Summary {
   lessons: number;
+  /** Waiting lessons per group, in the order they are taught. */
+  lessonGroups: Record<Usefulness, number>;
   lessonAllowance: LessonAllowance;
   reviews: number;
   locked: number;

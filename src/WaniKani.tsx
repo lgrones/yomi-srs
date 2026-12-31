@@ -7,7 +7,7 @@ const TAG = /<(\/?)(radical|kanji|vocabulary|reading|meaning|ja)>/g;
 /** Renders WaniKani's mnemonic markup as highlighted spans, one paragraph per blank line. */
 export function Mnemonic({ text }: { text: string }) {
   return (
-    <>
+    <div className="mnemonic">
       {text.split(/\r?\n\s*\r?\n/).map((paragraph, i) => {
         const parts: ReactNode[] = [];
         let tag: string | null = null;
@@ -33,7 +33,7 @@ export function Mnemonic({ text }: { text: string }) {
         push(paragraph.length);
         return <p key={i}>{parts}</p>;
       })}
-    </>
+    </div>
   );
 }
 

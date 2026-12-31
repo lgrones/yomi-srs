@@ -1,7 +1,9 @@
 import { toHiragana } from "wanakana";
 import type { KanjiDetails, SyncStatus, VocabDetails } from "../shared/types.ts";
+import { bestRank, kanjiUsefulness, wordUsefulness } from "../shared/usefulness.ts";
 import { fetchDeckNotes, type AnkiNote } from "./anki.ts";
 import { transaction, writeMeta, type Db } from "./db.ts";
+import { frequencyRank } from "./frequency.ts";
 import { parseGlossary, stripHtml, toSegments } from "./glossary.ts";
 import { kanjiFacts, kanjiIn, taughtByWaniKani } from "./kanji.ts";
 import { unlockReady } from "./store.ts";
@@ -95,19 +97,19 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
   // Words WaniKani teaches stay out: you learn them there. They come back if they ever leave WaniKani.
   const vocab = all.filter((item) => !onWaniKani(item));
 
-  // A kanji item is ordered with the first word that needs it.
-  const kanjiAddedAt = new Map<string, number>();
+  const ranks = new Map(vocab.map((item) => [item.noteId, frequencyRank(item.expression, item.readings)]));
+
+  const wordsByKanji = new Map<string, VocabItem[]>();
   for (const item of vocab) {
-    for (const char of item.details.lockedBy) {
-      kanjiAddedAt.set(char, Math.min(kanjiAddedAt.get(char) ?? Infinity, item.noteId));
-    }
+    for (const char of item.details.lockedBy) wordsByKanji.set(char, [...(wordsByKanji.get(char) ?? []), item]);
   }
 
   const upsert = db.prepare(
-    `INSERT INTO subject (key, kind, characters, meanings, readings, details, added_at, removed)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+    `INSERT INTO subject (key, kind, characters, meanings, readings, details, added_at, usefulness, rank, removed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
      ON CONFLICT(key) DO UPDATE SET characters = excluded.characters, meanings = excluded.meanings,
-       readings = excluded.readings, details = excluded.details, added_at = excluded.added_at, removed = 0
+       readings = excluded.readings, details = excluded.details, added_at = excluded.added_at,
+       usefulness = excluded.usefulness, rank = excluded.rank, removed = 0
      RETURNING id`,
   );
   const depend = db.prepare("INSERT OR IGNORE INTO dependency (subject_id, requires_id) VALUES (?, ?)");
@@ -116,14 +118,26 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
     db.exec("UPDATE subject SET removed = 1; DELETE FROM dependency;");
 
     const kanjiIds = new Map<string, number>();
-    for (const [char, addedAt] of kanjiAddedAt) {
+    for (const [char, words] of wordsByKanji) {
       const facts = kanjiFacts(char)!;
       const details: Omit<KanjiDetails, "usedIn"> = { onyomi: facts.onyomi, kunyomi: facts.kunyomi, strokes: facts.strokes };
-      const row = upsert.get(`kanji:${char}`, "kanji", char, JSON.stringify(facts.meanings), JSON.stringify(facts.readings), JSON.stringify(details), addedAt) as { id: number };
+      const wordRanks = words.map((word) => ranks.get(word.noteId) ?? null);
+      const row = upsert.get(
+        `kanji:${char}`,
+        "kanji",
+        char,
+        JSON.stringify(facts.meanings),
+        JSON.stringify(facts.readings),
+        JSON.stringify(details),
+        Math.min(...words.map((word) => word.noteId)),
+        kanjiUsefulness(wordRanks),
+        bestRank(wordRanks),
+      ) as { id: number };
       kanjiIds.set(char, row.id);
     }
 
     for (const item of vocab) {
+      const rank = ranks.get(item.noteId) ?? null;
       const row = upsert.get(
         `note:${item.noteId}`,
         "vocab",
@@ -132,6 +146,8 @@ export async function syncFromAnki(db: Db, deck: string, now: number): Promise<S
         JSON.stringify(item.readings),
         JSON.stringify(item.details),
         item.noteId,
+        wordUsefulness(rank),
+        rank,
       ) as { id: number };
       for (const char of item.details.lockedBy) depend.run(row.id, kanjiIds.get(char)!);
     }

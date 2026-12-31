@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { lessonAllowance } from "../shared/srs.ts";
+import { USEFULNESS_LABELS } from "../shared/usefulness.ts";
 import type { LessonAllowance, Subject } from "../shared/types.ts";
 import { api } from "./api.ts";
 import { lessonPauseText } from "./dashboard/Queues.tsx";
@@ -97,7 +98,9 @@ export function Lessons({ onExit }: { onExit: () => void }) {
         <button type="button" className="link" onClick={onExit}>
           <ArrowLeft size={16} aria-hidden /> Dashboard
         </button>
-        <span className="stats">Lesson {index + 1} / {batch.length}</span>
+        <span className="stats">
+          {USEFULNESS_LABELS[subject.usefulness]} · Lesson {index + 1} / {batch.length}
+        </span>
       </header>
 
       <div className={`characters ${subject.kind}`} lang="ja">

@@ -1,5 +1,6 @@
 import { BURNED, GURU, STAGE_GROUPS, lessonAllowance, nextReviewAt, nextStage, stageGroup, type StageGroup } from "../shared/srs.ts";
-import type { KanjiDetails, LessonAllowance, NoteKind, ReviewResult, StageSpread, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
+import { USEFULNESS_GROUPS, type Usefulness } from "../shared/usefulness.ts";
+import type { KanjiDetails, LessonAllowance, NoteKind, ReviewResult, StageSpread, Story, Subject, Summary, SyncStatus, VocabDetails } from "../shared/types.ts";
 import { readMeta, transaction, type Db } from "./db.ts";
 import { wanikaniFor, wanikaniStatus } from "./wanikani-sync.ts";
 
@@ -10,14 +11,17 @@ export interface SubjectRow {
   meanings: string;
   readings: string;
   details: string;
+  usefulness: Usefulness;
+  rank: number | null;
   stage: number;
 }
 
-export const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readings, s.details, a.stage";
+export const SUBJECT_COLUMNS = "s.id, s.kind, s.characters, s.meanings, s.readings, s.details, s.usefulness, s.rank, a.stage";
 
 export function toSubject(db: Db, row: SubjectRow): Subject {
   const synonyms = db.prepare("SELECT text FROM synonym WHERE subject_id = ?").all(row.id) as { text: string }[];
   const notes = db.prepare("SELECT kind, text FROM note WHERE subject_id = ?").all(row.id) as { kind: NoteKind; text: string }[];
+  const story = db.prepare("SELECT meaning, reading FROM story WHERE subject_id = ?").get(row.id) as Story | undefined;
   const subject: Subject = {
     id: row.id,
     kind: row.kind,
@@ -29,6 +33,9 @@ export function toSubject(db: Db, row: SubjectRow): Subject {
       meaning: notes.find((n) => n.kind === "meaning")?.text ?? null,
       reading: notes.find((n) => n.kind === "reading")?.text ?? null,
     },
+    story: story ?? null,
+    usefulness: row.usefulness,
+    rank: row.rank,
     stage: row.stage,
   };
 
@@ -60,7 +67,6 @@ export function unlockReady(db: Db, now: number): void {
   ).run(now);
 }
 
-/** Oldest Anki notes first; a kanji comes just before the first word that needs it. */
 /** Lessons started since local midnight and items in Apprentice decide how many more may start. */
 export function currentLessonAllowance(db: Db, now: number): LessonAllowance {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
@@ -70,6 +76,10 @@ export function currentLessonAllowance(db: Db, now: number): LessonAllowance {
   return lessonAllowance(count("a.started_at >= ?", midnight), count("a.stage BETWEEN 1 AND 4"));
 }
 
+/** Most useful group first, then oldest Anki notes. One-off kanji go by how common their word is. */
+const GROUP_ORDER = `CASE s.usefulness ${USEFULNESS_GROUPS.map((group, i) => `WHEN '${group}' THEN ${i}`).join(" ")} END`;
+export const LESSON_ORDER = `${GROUP_ORDER}, CASE WHEN s.usefulness = 'one-off' THEN COALESCE(s.rank, 1e9) END, s.added_at, s.kind = 'vocab', s.id`;
+
 /** The next lessons, never more than the allowance lets start. */
 export function lessonQueue(db: Db, limit: number, now: number): { subjects: Subject[]; allowance: LessonAllowance } {
   const allowance = currentLessonAllowance(db, now);
@@ -77,7 +87,7 @@ export function lessonQueue(db: Db, limit: number, now: number): { subjects: Sub
     .prepare(
       `SELECT ${SUBJECT_COLUMNS} FROM subject s JOIN assignment a ON a.subject_id = s.id
        WHERE s.removed = 0 AND a.stage = 0
-       ORDER BY s.added_at, s.kind = 'vocab', s.id
+       ORDER BY ${LESSON_ORDER}
        LIMIT ?`,
     )
     .all(Math.min(limit, allowance.available)) as unknown as SubjectRow[];
@@ -167,6 +177,13 @@ export function summary(db: Db, now: number): Summary {
     if (group) spread[group][row.kind] += row.n;
   }
 
+  const lessonGroups = Object.fromEntries(USEFULNESS_GROUPS.map((group) => [group, 0])) as Record<Usefulness, number>;
+  const byGroup = db.prepare(`SELECT s.usefulness, COUNT(*) AS n ${live} AND a.stage = 0 GROUP BY s.usefulness`).all() as {
+    usefulness: Usefulness;
+    n: number;
+  }[];
+  for (const row of byGroup) lessonGroups[row.usefulness] = row.n;
+
   const locked = count(
     "SELECT COUNT(*) AS n FROM subject s WHERE s.removed = 0 AND NOT EXISTS (SELECT 1 FROM assignment a WHERE a.subject_id = s.id)",
   );
@@ -184,6 +201,7 @@ export function summary(db: Db, now: number): Summary {
 
   return {
     lessons: count(`SELECT COUNT(*) AS n ${live} AND a.stage = 0`),
+    lessonGroups,
     lessonAllowance: currentLessonAllowance(db, now),
     reviews: count(`SELECT COUNT(*) AS n ${live} AND a.stage BETWEEN 1 AND 8 AND a.available_at <= ?`, now),
     locked,

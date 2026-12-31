@@ -6,8 +6,10 @@ import { ExtraStudy } from "./dashboard/ExtraStudy.tsx";
 import { Forecast } from "./dashboard/Forecast.tsx";
 import { ItemCloud } from "./dashboard/ItemCloud.tsx";
 import { ItemSpread, KanjiProgressWidget } from "./dashboard/Progress.tsx";
+import { LessonGroups } from "./dashboard/LessonGroups.tsx";
 import { LessonsCard, ReviewsCard } from "./dashboard/Queues.tsx";
 import { RecentMistakes } from "./dashboard/RecentMistakes.tsx";
+import { Stories } from "./dashboard/Stories.tsx";
 import { clockTime } from "./time.ts";
 
 interface Props {
@@ -95,7 +97,11 @@ export function Dashboard({ onLessons, onReviews, onPractice, onItem }: Props) {
       </div>
 
       <div className="row row-progress">
-        <KanjiProgressWidget progress={summary.kanjiProgress} />
+        <LessonGroups groups={summary.lessonGroups} />
+        <div className="widget-stack">
+          <Stories syncedAt={summary.sync.at} />
+          <KanjiProgressWidget progress={summary.kanjiProgress} />
+        </div>
         <ItemSpread spread={summary.spread} />
       </div>
 

@@ -5,6 +5,7 @@ import type { NoteKind, PracticeSet } from "../shared/types.ts";
 import { dashboardLists, itemDetails, practiceSubjects } from "./dashboard.ts";
 import { openDb } from "./db.ts";
 import { addSynonym, completeLessons, saveNote, dueReviews, lessonQueue, recordReview, summary } from "./store.ts";
+import { startWritingStories, storyStatus } from "./story-writer.ts";
 import { syncFromAnki } from "./sync.ts";
 import { syncWaniKani } from "./wanikani-sync.ts";
 
@@ -35,6 +36,15 @@ app.post("/api/reviews", async (c) => {
   const body = await c.req.json<{ subjectId: number; meaningWrong: number; readingWrong: number }>();
   const result = recordReview(db, body.subjectId, { meaning: body.meaningWrong, reading: body.readingWrong }, Date.now());
   return result ? c.json(result) : c.json({ error: "This item is not up for review" }, 409);
+});
+
+app.get("/api/stories", (c) => c.json(storyStatus(db)));
+
+app.post("/api/stories", async (c) => {
+  const { count } = await c.req.json<{ count: number }>();
+  if (!Number.isInteger(count) || count < 1 || count > 100) return c.json({ error: "Count must be 1 to 100" }, 400);
+  startWritingStories(db, count);
+  return c.json(storyStatus(db));
 });
 
 app.get("/api/dashboard", (c) => c.json(dashboardLists(db, Date.now())));
